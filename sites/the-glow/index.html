@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The Glow = nombre del negocio · Tijuana = ciudad -->
+<title>The Glow — Medicina estética sin relleno en Tijuana</title>
+<meta name="description" content="Exosomas, toxina botulínica y Radiesse con el Dr. José Humberto en Zona Río, Tijuana. Tratamientos que preservan tu identidad: ninguno es relleno. Cita por WhatsApp.">
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     THE GLOW — Dr. José Humberto, Zona Río, Tijuana. Identidad y notas en README.md.
+     Pendientes: 16196799839 +1 (619) 679-9839 the_glow_clinica (datos de contacto del consultorio).
+
+     COPIAR DESDE AQUÍ ↓ para pegar en el bloque de Custom Code de GHL
+     ══════════════════════════════════════════════════════════════════════════ -->
+
+<style>
+/* ⚠️ TIPOGRAFÍA: reemplaza estas familias por el par que elegiste para este cliente. */
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Albert+Sans:wght@300;400;500;600&display=swap');
+
+/* Única regla global: scroll suave para los enlaces del menú. */
+html { scroll-behavior: smooth; }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   MARCA — edita SOLO estos valores para cambiar la identidad completa.
+   Los de abajo son placeholders grises a propósito: si publicas sin tocarlos,
+   se nota. Deriva la paleta del mundo del cliente, no de este gris.
+   ───────────────────────────────────────────────────────────────────────── */
+.site {
+  --base:      #FBF8F2;   /* marfil cálido */
+  --campo:     #F3EDE2;   /* lino */
+  --tarjeta:   #FFFFFF;
+  --suave:     #EADFCB;   /* champán claro */
+  --acento:    #B9894A;   /* oro mate — la "luz" del nombre */
+  --acento-osc:#8C652F;
+  --profundo:  #2A2226;   /* ciruela casi negra */
+  --profundo-2:#382E33;
+  --tinta:     #241F22;
+  --humo:      #6F6468;
+  --bruma:     #CDC2C6;
+  --linea:     rgba(36,31,34,.12);
+  --linea-p:   rgba(255,255,255,.16);
+  --sombra:    0 22px 48px -30px rgba(42,34,38,.45);
+
+  /* ⚠️ Deben coincidir con el @import de arriba. */
+  --display: 'Cormorant Garamond', Georgia, serif;
+  --texto:   'Albert Sans', 'Helvetica Neue', Arial, sans-serif;
+
+  --ancho: 1160px;
+  --radio: 10px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Reset local — aísla el sitio del CSS que GHL inyecta en la página.
+   NO renombres .site sin renombrar todo; el aislamiento depende del prefijo.
+   ───────────────────────────────────────────────────────────────────────── */
+.site, .site * { box-sizing: border-box; margin: 0; padding: 0; }
+.site {
+  font-family: var(--texto);
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 1.68;
+  color: var(--tinta);
+  background: var(--base);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.site img { display: block; max-width: 100%; height: auto; }
+.site a { color: inherit; text-decoration: none; }
+.site ul { list-style: none; }
+.site h1, .site h2, .site h3, .site h4 { font-weight: 400; line-height: 1.14; }
+.site :focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; border-radius: 4px; }
+
+/* ── Utilidades ─────────────────────────────────────────────────────────── */
+.site-wrap { width: 100%; max-width: var(--ancho); margin: 0 auto; padding: 0 28px; }
+.site-sec { padding: 104px 0; }
+.site-sec--base { background: var(--base); }
+.site-sec--campo { background: var(--campo); }
+.site-sec--profundo { background: var(--profundo); color: var(--bruma); }
+
+.site-eyebrow {
+  font-size: 11px; font-weight: 600; letter-spacing: .2em;
+  text-transform: uppercase; color: var(--acento);
+}
+.site-sec--profundo .site-eyebrow { color: var(--suave); }
+
+.site-h2 { font-family: var(--display); font-size: clamp(1.95rem, 4.3vw, 3rem); color: var(--tinta); margin: 16px 0 0; }
+.site-sec--profundo .site-h2 { color: var(--base); }
+.site-lede { max-width: 54ch; margin-top: 18px; font-size: 1.04rem; font-weight: 300; color: var(--humo); }
+.site-sec--profundo .site-lede { color: var(--bruma); }
+
+.site-precio { font-family: var(--display); font-size: 1.45rem; color: var(--tinta); white-space: nowrap; }
+.site-precio span { font-family: var(--texto); font-size: .66rem; font-weight: 500; letter-spacing: .12em; color: var(--humo); }
+
+/* ── Botones ────────────────────────────────────────────────────────────── */
+.site-btn {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 15px 30px; border-radius: 999px; border: 1px solid transparent;
+  font-family: var(--texto); font-size: 13.5px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; cursor: pointer;
+  transition: transform .25s ease, background-color .25s ease, color .25s ease,
+              border-color .25s ease, box-shadow .25s ease;
+}
+.site .site-btn--acento { background: var(--acento); color: #FFF; box-shadow: 0 12px 26px -16px rgba(44,42,40,.7); }
+.site .site-btn--acento:hover { background: var(--acento-osc); transform: translateY(-2px); }
+.site .site-btn--linea { border-color: rgba(44,42,40,.2); color: var(--tinta); }
+.site .site-btn--linea:hover { border-color: var(--acento); color: var(--acento-osc); transform: translateY(-2px); }
+.site .site-btn--claro { background: var(--base); color: var(--profundo); }
+.site .site-btn--claro:hover { background: #FFF; transform: translateY(-2px); }
+.site-btn svg { width: 16px; height: 16px; fill: currentColor; }
+
+/* ── Encabezado ─────────────────────────────────────────────────────────── */
+.site-head {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(246,245,243,.85);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--linea);
+}
+.site-head__in { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 76px; }
+.site-logo { display: flex; align-items: baseline; gap: 10px; }
+.site-logo__n { font-family: var(--display); font-size: 1.5rem; letter-spacing: .14em; color: var(--tinta); }
+.site-logo__s { font-size: 9.5px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: var(--acento); }
+.site-nav { display: flex; gap: 34px; }
+.site-nav a { font-size: 12.5px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--humo); transition: color .2s ease; }
+.site-nav a:hover { color: var(--acento-osc); }
+.site-head .site-btn { padding: 11px 22px; font-size: 12px; }
+
+/* ── Hero ───────────────────────────────────────────────────────────────── */
+.site-hero { position: relative; overflow: hidden; background: var(--base); padding: 118px 0 92px; }
+/* Fondo del hero: aquí va el "gancho" visual del cliente (glow, textura, foto…).
+   El resplandor de abajo es genérico — reemplázalo por algo del mundo del cliente. */
+.site-hero__fondo {
+  position: absolute; top: -32%; left: 50%; width: min(1080px, 135vw); aspect-ratio: 1;
+  transform: translateX(-50%); pointer-events: none;
+  background: radial-gradient(circle, rgba(185,137,74,.22) 0%, rgba(185,137,74,.07) 38%, transparent 68%);
+  animation: site-respira 10s ease-in-out infinite alternate;
+}
+@keyframes site-respira {
+  from { transform: translateX(-50%) scale(1);    opacity: .8; }
+  to   { transform: translateX(-50%) scale(1.13); opacity: 1; }
+}
+.site-hero__in { position: relative; z-index: 1; text-align: center; }
+.site-hero h1 {
+  font-family: var(--display); font-size: clamp(2.4rem, 6.4vw, 4.7rem);
+  line-height: 1.16; color: var(--tinta); margin: 20px auto 0; max-width: 17ch;
+}
+.site-hero h1 span { color: var(--acento); font-style: italic; }
+.site-hero__lede { max-width: 50ch; margin: 24px auto 0; color: var(--humo); font-size: 1.06rem; font-weight: 300; }
+.site-hero__cta { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 36px; }
+
+/* ── FIRMA: la escalera — tres niveles de intervención, ninguno relleno ─── */
+.site-firma { max-width: 880px; margin: 78px auto 0; text-align: left; }
+.site-firma__cab { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--tinta); }
+.site-firma__cab p:first-child { font-family: var(--display); font-size: 1.3rem; }
+.site-firma__cab p:last-child { font-size: .8rem; font-weight: 300; color: var(--humo); }
+.site-escalera { display: grid; grid-template-columns: repeat(3, 1fr); }
+.site-escalera__p { position: relative; padding: 26px 22px 24px 0; border-bottom: 1px solid var(--linea); }
+.site-escalera__p + .site-escalera__p { padding-left: 22px; border-left: 1px solid var(--linea); }
+.site-escalera__n { font-family: var(--display); font-size: 2.3rem; line-height: 1; color: var(--acento); }
+.site-escalera__q { margin-top: 10px; font-size: .78rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--humo); }
+.site-escalera__t { font-family: var(--display); font-size: 1.35rem; margin-top: 6px; color: var(--tinta); }
+.site-escalera__d { font-size: .88rem; font-weight: 300; color: var(--humo); margin-top: 6px; }
+.site-escalera__p::after { content: 'no es relleno'; position: absolute; right: 0; top: 28px; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--acento); }
+.site-escalera__p:first-child::after { right: 22px; }
+.site-precio--antes { font-size: .9rem; color: var(--humo); text-decoration: line-through; font-family: var(--texto); font-weight: 300; margin-right: 8px; white-space: nowrap; }
+
+/* ── Tira de diferenciadores ────────────────────────────────────────────── */
+.site-tira { background: var(--campo); }
+.site-tira__in { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; padding: 56px 28px; }
+.site-tira__t { font-family: var(--display); font-size: 1.14rem; color: var(--tinta); margin-bottom: 8px; }
+.site-tira__d { font-size: .87rem; font-weight: 300; line-height: 1.6; color: var(--humo); }
+
+/* ── Servicios ──────────────────────────────────────────────────────────── */
+.site-grupo { margin-top: 64px; }
+.site-grupo__cab {
+  display: flex; align-items: baseline; gap: 18px;
+  padding-bottom: 16px; border-bottom: 1px solid var(--linea); margin-bottom: 32px;
+}
+.site-grupo__cab h3 { font-family: var(--display); font-size: 1.5rem; color: var(--tinta); }
+.site-grupo__cab p { font-size: .84rem; font-weight: 300; color: var(--humo); margin-left: auto; text-align: right; }
+
+.site-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.site-card {
+  display: flex; flex-direction: column;
+  background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--radio);
+  padding: 34px 30px 30px;
+  transition: transform .3s ease, box-shadow .3s ease, border-color .3s ease;
+}
+.site-card:hover { transform: translateY(-5px); border-color: var(--acento); box-shadow: var(--sombra); }
+.site-card--destacada { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+.site-card__tag {
+  align-self: flex-start; margin-bottom: 16px; padding: 5px 13px;
+  background: var(--suave); color: var(--profundo); border-radius: 999px;
+  font-size: 9.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+}
+.site-card h4 { font-family: var(--display); font-size: 1.38rem; color: var(--tinta); }
+.site-card__lista { margin: 18px 0 26px; }
+.site-card__lista li {
+  position: relative; padding-left: 21px; padding-bottom: 8px;
+  font-size: .93rem; font-weight: 300; color: var(--humo);
+}
+.site-card__lista li::before {
+  content: ''; position: absolute; left: 2px; top: 10px;
+  width: 6px; height: 6px; border-radius: 50%; background: var(--suave);
+}
+.site-card__pie {
+  margin-top: auto; padding-top: 20px; border-top: 1px solid var(--linea);
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+}
+.site-card__nota { font-size: .8rem; font-weight: 500; color: var(--acento); }
+
+/* Filas comparativas (paquetes, planes) */
+.site-filas { border-top: 1px solid var(--linea); }
+.site-fila {
+  display: grid; grid-template-columns: 190px 1fr auto; gap: 28px; align-items: center;
+  padding: 24px 18px; border-bottom: 1px solid var(--linea); border-radius: 14px;
+  transition: background-color .25s ease;
+}
+.site-fila:hover { background: var(--tarjeta); }
+.site-fila__n { font-family: var(--display); font-size: 1.28rem; color: var(--tinta); }
+.site-fila__z { display: flex; flex-wrap: wrap; gap: 8px; }
+.site-fila__z span {
+  padding: 5px 14px; border-radius: 999px; background: var(--campo);
+  font-size: .8rem; font-weight: 500; color: var(--profundo);
+}
+
+/* Servicios menores */
+.site-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.site-mini__i { padding: 30px 28px; background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--radio); }
+.site-mini__i h4 { font-family: var(--display); font-size: 1.2rem; color: var(--tinta); }
+.site-mini__i p { font-size: .91rem; font-weight: 300; color: var(--humo); margin: 10px 0 16px; }
+.site-mini__p { font-size: .93rem; font-weight: 600; color: var(--acento); }
+
+/* ── Banda destacada (promo, oferta) ────────────────────────────────────── */
+.site-banda { position: relative; overflow: hidden; background: var(--profundo); padding: 96px 0; }
+.site-banda__in { position: relative; z-index: 1; text-align: center; }
+.site-banda__lista { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 50px 0 42px; }
+.site-banda__i { background: var(--profundo-2); border: 1px solid var(--linea-p); border-radius: var(--radio); padding: 34px 26px; }
+.site-banda__i strong { display: block; font-family: var(--display); font-size: 1.85rem; color: var(--base); margin-bottom: 10px; }
+.site-banda__i span { font-size: .9rem; font-weight: 300; color: var(--bruma); }
+.site-banda .site-h2 { color: var(--base); }
+.site-banda__nota { font-size: .8rem; font-weight: 300; color: var(--bruma); opacity: .72; margin-top: 26px; }
+
+/* ── Nosotros ───────────────────────────────────────────────────────────── */
+.site-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: start; }
+.site-dos p + p { margin-top: 14px; }
+.site-valores li { display: grid; grid-template-columns: 28px 1fr; gap: 14px; padding: 17px 0; border-bottom: 1px solid var(--linea); }
+.site-valores li:last-child { border-bottom: 0; }
+.site-valores__n { font-family: var(--display); font-size: .95rem; color: var(--acento); padding-top: 3px; }
+.site-valores__t { font-size: .99rem; font-weight: 500; color: var(--tinta); }
+.site-valores__d { font-size: .88rem; font-weight: 300; color: var(--humo); margin-top: 3px; }
+
+/* ── FAQ ────────────────────────────────────────────────────────────────── */
+.site-faq { max-width: 820px; margin: 46px auto 0; }
+.site-faq details { border-bottom: 1px solid var(--linea); }
+.site-faq summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 22px 2px; cursor: pointer; list-style: none;
+  font-size: 1.03rem; font-weight: 500; color: var(--tinta); transition: color .2s ease;
+}
+.site-faq summary::-webkit-details-marker { display: none; }
+.site-faq summary:hover { color: var(--acento-osc); }
+.site-faq summary::after { content: '+'; font-size: 1.5rem; font-weight: 300; color: var(--acento); transition: transform .3s ease; flex-shrink: 0; line-height: 1; }
+.site-faq details[open] summary::after { transform: rotate(45deg); }
+.site-faq__r { padding: 0 58px 26px 2px; font-size: .96rem; font-weight: 300; color: var(--humo); }
+
+/* ── Contacto ───────────────────────────────────────────────────────────── */
+.site-contacto__in { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: start; }
+.site-nap { margin-top: 36px; }
+.site-nap__f { padding: 19px 0; border-bottom: 1px solid var(--linea); }
+.site-nap__l { font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--acento); margin-bottom: 6px; }
+.site-nap__v { font-size: 1.01rem; font-weight: 300; color: var(--tinta); line-height: 1.5; }
+.site-nap__v a { border-bottom: 1px solid var(--suave); }
+.site-nap__v a:hover { color: var(--acento-osc); border-color: var(--acento); }
+.site-cta-caja { background: var(--tarjeta); border: 1px solid var(--linea); border-radius: var(--radio); padding: 46px 40px; box-shadow: var(--sombra); }
+.site-cta-caja h3 { font-family: var(--display); font-size: 1.75rem; color: var(--tinta); }
+.site-cta-caja p { font-size: .96rem; font-weight: 300; color: var(--humo); margin: 14px 0 28px; }
+.site-cta-caja .site-btn { width: 100%; justify-content: center; }
+.site-cta-caja__nota { margin-top: 18px; font-size: .82rem; font-weight: 300; color: var(--humo); opacity: .8; text-align: center; }
+
+/* ── Pie ────────────────────────────────────────────────────────────────── */
+.site-pie { background: var(--profundo); color: var(--bruma); padding: 46px 0; }
+.site-pie__in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; font-size: .82rem; font-weight: 300; }
+.site-pie__links { display: flex; flex-wrap: wrap; gap: 24px; }
+.site-pie__links a:hover { color: var(--base); }
+
+/* ── Responsive ─────────────────────────────────────────────────────────── */
+@media (max-width: 940px) {
+  .site-nav { display: none; }
+  .site-sec { padding: 74px 0; }
+  .site-hero { padding: 80px 0 64px; }
+  .site-cards, .site-mini, .site-banda__lista { grid-template-columns: 1fr; }
+  .site-dos, .site-contacto__in { grid-template-columns: 1fr; gap: 46px; }
+  .site-tira__in { grid-template-columns: 1fr 1fr; gap: 30px; padding: 44px 28px; }
+  .site-fila { grid-template-columns: 1fr; gap: 14px; padding: 22px 14px; }
+  .site-escalera { grid-template-columns: 1fr; }
+  .site-firma__cab { flex-direction: column; gap: 6px; }
+  .site-escalera__p + .site-escalera__p { padding-left: 0; border-left: 0; }
+  .site-escalera__p:first-child::after { right: 0; }
+  .site-faq__r { padding-right: 28px; }
+}
+@media (max-width: 560px) {
+  .site { font-size: 16px; }
+  .site-wrap { padding: 0 20px; }
+  .site-hero__cta .site-btn { width: 100%; justify-content: center; }
+  .site-tira__in { grid-template-columns: 1fr; padding: 40px 20px; }
+  .site-cta-caja { padding: 34px 26px; }
+}
+
+/* ── Entrada + accesibilidad ────────────────────────────────────────────── */
+.site-rise { animation: site-rise .9s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes site-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .site *, .site *::before, .site *::after { animation: none !important; transition: none !important; }
+  .site-rise { opacity: 1; transform: none; }
+}
+</style>
+
+<div class="site">
+
+  <!-- ── Encabezado ────────────────────────────────────────────────────── -->
+  <header class="site-head">
+    <div class="site-wrap site-head__in">
+      <a class="site-logo" href="#top" aria-label="The Glow — inicio">
+        <span class="site-logo__n">The Glow</span>
+        <span class="site-logo__s">Medicina estética</span>
+      </a>
+      <nav class="site-nav" aria-label="Secciones">
+        <a href="#servicios">Servicios</a>
+        <a href="#destacado">Postura</a>
+        <a href="#nosotros">Nosotros</a>
+        <a href="#faq">Preguntas</a>
+        <a href="#contacto">Contacto</a>
+      </nav>
+      <!-- 16196799839 = teléfono E.164 sin +, ej. 526640000000 -->
+      <a class="site-btn site-btn--acento"
+         href="https://wa.me/16196799839?text=Hola%2C%20quiero%20m%C3%A1s%20informaci%C3%B3n."
+         target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 14.4c-.3-.2-1.7-.9-2-1-.3-.1-.5-.1-.7.2-.2.3-.7 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5 0-.2-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1.1 2.8 1.2 3c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4zM12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.7 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2z"/></svg>
+        WhatsApp
+      </a>
+    </div>
+  </header>
+
+  <!-- ── Hero ──────────────────────────────────────────────────────────── -->
+  <section class="site-hero" id="top">
+    <div class="site-hero__fondo" aria-hidden="true"></div>
+    <div class="site-wrap site-hero__in">
+      <p class="site-eyebrow site-rise" style="animation-delay:.05s">Zona Río, Tijuana</p>
+      <!-- El titular es la tesis del sitio. Que no sea genérico ("Bienvenido"). -->
+      <h1 class="site-rise" style="animation-delay:.15s">Luz propia. <span>Sin cara falsa.</span></h1>
+      <p class="site-hero__lede site-rise" style="animation-delay:.28s">Exosomas, toxina y Radiesse con el Dr. José Humberto. Tres tratamientos que regeneran, relajan y reafirman; ninguno es relleno, y todos preservan tu identidad.</p>
+      <div class="site-hero__cta site-rise" style="animation-delay:.4s">
+        <a class="site-btn site-btn--acento"
+           href="https://wa.me/16196799839?text=Hola%2C%20quiero%20agendar."
+           target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 14.4c-.3-.2-1.7-.9-2-1-.3-.1-.5-.1-.7.2-.2.3-.7 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5 0-.2-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1.1 2.8 1.2 3c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4zM12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.7 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2z"/></svg>
+          Agendar por WhatsApp
+        </a>
+        <a class="site-btn site-btn--linea" href="#servicios">Ver tratamientos</a>
+      </div>
+
+      <div class="site-firma site-rise" style="animation-delay:.55s">
+        <div class="site-firma__cab"><p>La escalera</p><p>Tres niveles de intervención. Cuál te conviene lo define el doctor en tu cita.</p></div>
+        <div class="site-escalera">
+          <a class="site-escalera__p" href="#servicios"><span class="site-escalera__n">01</span><p class="site-escalera__q">Piel</p><p class="site-escalera__t">Regenerar</p><p class="site-escalera__d">Exosomas con dermapen: textura, poros, luminosidad.</p></a>
+          <a class="site-escalera__p" href="#servicios"><span class="site-escalera__n">02</span><p class="site-escalera__q">Músculo</p><p class="site-escalera__t">Relajar</p><p class="site-escalera__d">Exosomas con toxina: líneas de expresión, sin perder gesto.</p></a>
+          <a class="site-escalera__p" href="#servicios"><span class="site-escalera__n">03</span><p class="site-escalera__q">Estructura</p><p class="site-escalera__t">Reafirmar</p><p class="site-escalera__d">Radiesse con exosomas: colágeno propio, firmeza 12–18 meses.</p></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Diferenciadores ───────────────────────────────────────────────── -->
+  <section class="site-tira">
+    <div class="site-wrap site-tira__in">
+      <div class="site-tira__i"><p class="site-tira__t">Ninguno es relleno</p><p class="site-tira__d">Trabajamos la calidad de la piel, el músculo y tu propio colágeno. Nada que infle ni deforme.</p></div>
+      <div class="site-tira__i"><p class="site-tira__t">Médico con cédula</p><p class="site-tira__d">Dr. José Humberto, cédula 15785137, Máster en Medicina Estética por IMMAE, 5 años de experiencia.</p></div>
+      <div class="site-tira__i"><p class="site-tira__t">Rápido y sin bajar el ritmo</p><p class="site-tira__d">Tratamientos de aplicación corta y recuperación mínima. Vienes, te atiendes y sigues con tu día.</p></div>
+      <div class="site-tira__i"><p class="site-tira__t">Zona Río, Tijuana</p><p class="site-tira__d">Blvd. Sánchez Taboada 9012, a unos pasos de Costco Zona Río.</p></div>
+    </div>
+  </section>
+
+  <!-- ── Servicios ─────────────────────────────────────────────────────── -->
+  <section class="site-sec site-sec--base" id="servicios">
+    <div class="site-wrap">
+      <p class="site-eyebrow">Servicios</p>
+      <h2 class="site-h2">Tres tratamientos, una idea: que sigas viéndote como tú</h2>
+      <p class="site-lede">Precios de campaña en dólares; puedes pagar en pesos al tipo de cambio del día. Los tres se aplican en la misma cita con el doctor.</p>
+
+      <div class="site-grupo">
+        <div class="site-grupo__cab"><h3>Precios de campaña</h3><p>USD · pago en pesos al tipo de cambio del día</p></div>
+        <div class="site-cards">
+          <article class="site-card">
+            <span class="site-card__tag">Regenerar</span>
+            <h4>Exosomas con Dermapen</h4>
+            <ul class="site-card__lista"><li>Microneedling con exosomas faciales + shot vitamínico</li><li>Arrugas finas, poros dilatados, textura y luminosidad</li><li>Recuperación mínima</li></ul>
+            <div class="site-card__pie"><span class="site-precio"><span class="site-precio--antes">$200</span>$119 <span>USD</span></span></div>
+          </article>
+          <article class="site-card site-card--destacada">
+            <span class="site-card__tag">Relajar</span>
+            <h4>Exosomas con Toxina</h4>
+            <ul class="site-card__lista"><li>Toxina botulínica Revitari, 50 UI, incluye retoque</li><li>Frente, entrecejo y patas de gallo</li><li>Fresco y natural, sin restar expresividad</li></ul>
+            <div class="site-card__pie"><span class="site-precio"><span class="site-precio--antes">$350</span>$249 <span>USD</span></span><span class="site-card__nota">Incluye retoque</span></div>
+          </article>
+          <article class="site-card">
+            <span class="site-card__tag">Reafirmar</span>
+            <h4>Radiesse con Exosomas</h4>
+            <ul class="site-card__lista"><li>Hidroxiapatita de calcio: induce colágeno y elastina</li><li>Línea mandibular, mentón y pómulos</li><li>Tensado progresivo, 12 a 18 meses</li></ul>
+            <div class="site-card__pie"><span class="site-precio"><span class="site-precio--antes">$800</span>$599 <span>USD</span></span></div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Banda destacada (promo/oferta) — borra la sección si el cliente no tiene ── -->
+  <section class="site-banda" id="destacado">
+    <div class="site-wrap site-banda__in">
+      <p class="site-eyebrow">Nuestra postura</p>
+      <h2 class="site-h2">Nada de esto es relleno</h2>
+      <div class="site-banda__lista">
+        <div class="site-banda__i"><strong>0</strong><span>rellenos en el consultorio. Ni labios, ni pómulos, ni mentón.</span></div>
+        <div class="site-banda__i"><strong>50 UI</strong><span>de toxina Revitari en cada aplicación, con retoque incluido.</span></div>
+        <div class="site-banda__i"><strong>12–18</strong><span>meses de firmeza progresiva con Radiesse, a partir de tu propio colágeno.</span></div>
+      </div>
+      <a class="site-btn site-btn--claro" href="https://wa.me/16196799839?text=Hola%2C%20quiero%20saber%20qu%C3%A9%20tratamiento%20va%20conmigo." target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 14.4c-.3-.2-1.7-.9-2-1-.3-.1-.5-.1-.7.2-.2.3-.7 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5 0-.2-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1.1 2.8 1.2 3c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4zM12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.7 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2z"/></svg>
+        Pregúntanos cuál va contigo
+      </a>
+      <p class="site-banda__nota">Qué tratamiento te conviene lo define el doctor en tu cita; antes, un cuestionario breve confirma que seas candidato.</p>
+    </div>
+  </section>
+
+  <!-- ── Nosotros ──────────────────────────────────────────────────────── -->
+  <section class="site-sec site-sec--campo" id="nosotros">
+    <div class="site-wrap site-dos">
+      <div>
+        <p class="site-eyebrow">Nosotros</p>
+        <h2 class="site-h2">Medicina estética que respeta tu identidad</h2>
+        <p class="site-lede">The Glow es el consultorio del Dr. José Humberto, médico con cédula profesional 15785137 y Máster en Medicina Estética por IMMAE, con cinco años de experiencia tratando rostros en Tijuana.</p>
+        <p class="site-lede">Elegimos tratamientos que estimulan lo que tu piel ya sabe hacer: regenerar, relajar y producir colágeno. Por eso aquí no hay relleno, y el resultado se ve fresco, no hecho.</p>
+      </div>
+      <ul class="site-valores">
+        <li><span class="site-valores__n">01</span><div><p class="site-valores__t">Natural antes que notorio</p><p class="site-valores__d">Suavizamos y reafirmamos sin restar expresividad.</p></div></li>
+        <li><span class="site-valores__n">02</span><div><p class="site-valores__t">Honestidad clínica</p><p class="site-valores__d">Antes de tu cita llenas un cuestionario breve; si un tratamiento no es para ti, te avisamos antes de que vengas.</p></div></li>
+        <li><span class="site-valores__n">03</span><div><p class="site-valores__t">Productos con nombre</p><p class="site-valores__d">Toxina Revitari (50 UI, incluye retoque), exosomas faciales y Radiesse. Te decimos qué usamos.</p></div></li>
+        <li><span class="site-valores__n">04</span><div><p class="site-valores__t">Tu tiempo cuenta</p><p class="site-valores__d">Citas de aplicación corta, los domingos de 10 a 3. Apartas con un depósito y tu lugar queda confirmado.</p></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ── FAQ ───────────────────────────────────────────────────────────── -->
+  <section class="site-sec site-sec--base" id="faq">
+    <div class="site-wrap">
+      <p class="site-eyebrow">Preguntas frecuentes</p>
+      <h2 class="site-h2">Lo que nos preguntan antes de venir</h2>
+      <div class="site-faq">
+        <details><summary>¿Alguno de los tratamientos es relleno?</summary><p class="site-faq__r">No. El dermapen con exosomas trabaja la calidad de la piel, la toxina relaja el músculo y Radiesse estimula tu propio colágeno. Ninguno agrega volumen artificial; el resultado preserva tu identidad.</p></details>
+        <details><summary>¿Qué toxina usan y cuántas unidades?</summary><p class="site-faq__r">Toxina botulínica marca Revitari, 50 UI, e incluye retoque.</p></details>
+        <details><summary>¿Cuánto dura el efecto de Radiesse?</summary><p class="site-faq__r">El tensado es progresivo y dura de 12 a 18 meses.</p></details>
+        <details><summary>¿Cómo aparto mi cita?</summary><p class="site-faq__r">Escríbenos por WhatsApp, eliges horario y dejas un depósito de $200 MXN con una liga de pago segura. En cuanto se paga, tu lugar queda confirmado.</p></details>
+        <details><summary>¿Y si no soy candidato?</summary><p class="site-faq__r">Antes de tu cita te pedimos un cuestionario breve de historial clínico. Si algo indica que un tratamiento no es para ti, el equipo te avisa antes de que vengas.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Contacto ──────────────────────────────────────────────────────── -->
+  <section class="site-sec site-sec--campo" id="contacto">
+    <div class="site-wrap site-contacto__in">
+      <div>
+        <p class="site-eyebrow">Contacto</p>
+        <h2 class="site-h2">Estamos a unos pasos de Costco Zona Río</h2>
+        <div class="site-nap">
+          <div class="site-nap__f"><p class="site-nap__l">Negocio</p><p class="site-nap__v">The Glow</p></div>
+          <!-- ⚠️ Meta exige dirección completa (calle, número, local, C.P.) para verificar. -->
+          <div class="site-nap__f"><p class="site-nap__l">Dirección</p><p class="site-nap__v">Blvd. Gral. Rodolfo Sánchez Taboada 9012, Zona Urbana Río Tijuana, C.P. 22010, Tijuana, B.C.<br><a href="https://maps.app.goo.gl/k5FHAfEbfHXuKN5E9" target="_blank" rel="noopener">Ver en Google Maps</a> · a unos pasos de Costco Zona Río</p></div>
+          <div class="site-nap__f"><p class="site-nap__l">WhatsApp</p><p class="site-nap__v"><a href="https://wa.me/16196799839" target="_blank" rel="noopener">+1 (619) 679-9839</a></p></div>
+          <div class="site-nap__f"><p class="site-nap__l">Facebook</p><p class="site-nap__v"><a href="https://www.facebook.com/profile.php?id=100066338144794" target="_blank" rel="noopener">The Glow Clínica</a></p></div>
+          <div class="site-nap__f"><p class="site-nap__l">Instagram</p><p class="site-nap__v"><a href="https://instagram.com/the_glow_clinica" target="_blank" rel="noopener">@the_glow_clinica</a></p></div>
+          <div class="site-nap__f"><p class="site-nap__l">Horario</p><p class="site-nap__v">Domingos · 10:00 a.m. – 3:00 p.m.</p></div>
+        </div>
+      </div>
+      <div class="site-cta-caja">
+        <h3>Aparta tu cita</h3>
+        <p>Cuéntanos qué te gustaría mejorar y te decimos cuál de los tres tratamientos va con eso, con horarios para el próximo domingo.</p>
+        <a class="site-btn site-btn--acento" href="https://wa.me/16196799839?text=Hola%2C%20quiero%20agendar." target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 14.4c-.3-.2-1.7-.9-2-1-.3-.1-.5-.1-.7.2-.2.3-.7 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.2-.5-2.3-1.4-.9-.8-1.4-1.7-1.6-2-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5 0-.2-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.4s1.1 2.8 1.2 3c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.7-.7 2-1.4.2-.7.2-1.3.2-1.4-.1-.2-.3-.3-.6-.4zM12 2C6.5 2 2 6.5 2 12c0 1.8.5 3.4 1.3 4.9L2 22l5.3-1.4c1.4.8 3 1.2 4.7 1.2 5.5 0 10-4.5 10-10S17.5 2 12 2z"/></svg>
+          Escribir por WhatsApp
+        </a>
+        <p class="site-cta-caja__nota">Domingos de 10:00 a.m. a 3:00 p.m. Depósito de $200 MXN para apartar.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Pie ───────────────────────────────────────────────────────────── -->
+  <footer class="site-pie">
+    <div class="site-wrap">
+      <div class="site-pie__in">
+        <p>© 2026 The Glow · Zona Río, Tijuana</p>
+        <div class="site-pie__links">
+          <a href="/privacidad">Aviso de privacidad</a>
+          <a href="/terminos">Términos y condiciones</a>
+          <a href="https://wa.me/16196799839" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     COPIAR HASTA AQUÍ ↑
+     ══════════════════════════════════════════════════════════════════════════ -->
+
+</body>
+</html>

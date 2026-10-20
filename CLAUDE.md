@@ -386,6 +386,7 @@ supabase/
 sites/                         # client marketing sites: static HTML, no build step, no deps
   _template/                   # starting point for a new client
   madi-skincare/               # first client — reference for how far to push identity, not a mold
+  the-glow/                    # Dr. José Humberto, Tijuana (2026-10-19): exosomas/toxina/Radiesse, "ninguno es relleno"
 ```
 
 **Migration numbering — NEVER use a letter suffix.** Files must be `NNNN_name.sql` with a
