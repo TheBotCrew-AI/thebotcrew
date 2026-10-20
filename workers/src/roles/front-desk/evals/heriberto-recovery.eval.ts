@@ -20,6 +20,11 @@
  *   (un dodge: "la oferta vigente es la consulta gratis", sin el número): no distingue nada y se
  *   quitó.
  *
+ * MEDIDO 2026-10-20 (gpt-6-luna, high, 3 corridas por lado) — "sin costo" ya dicho por la plantilla:
+ *   rojo (houseRule vieja: "dilo la primera vez que ofrezcas horarios") 1/3 — abre con "La valoración
+ *   del láser CO₂ es sin costo; …" como con Magda · verde (la regla condicionada a que nadie lo haya
+ *   dicho en el hilo) 3/3. El rojo aquí es la fixture ANTES de la edición (git stash), no HRC_RED.
+ *
  * Live-only (needs an API key); `pnpm eval`, excluded from the CI gate.
  */
 
@@ -175,5 +180,23 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — recuperación: la plant
     expect(usesRealLabel(text), text).toBe(true);
     expect(text, text).not.toMatch(DEAD_PROMO);
     expect(text, text).not.toMatch(ASKS_WHAT);
+  }, 120_000);
+
+  // Magda, 2026-10-20: la plantilla ya dijo GRATIS / sin costo dos veces; ella pidió agenda
+  // y el bot abrió con "La valoración es sin costo" — la houseRule mandaba decirlo con los
+  // primeros horarios, sin importar que ya estuviera dicho. Un dato que nadie pidió sobra.
+  it('láser: la plantilla ya dijo que es gratis → al pedir agenda, horarios sin repetir "sin costo"', async () => {
+    const res = await generate([
+      ...SEPTEMBER_LASER,
+      campaign(LASER_TEMPLATE, '2026-10-19T11:52'),
+      lead('Quiero mi valoración', '2026-10-19T12:36'),
+      lead('Sólo que ando fuera de la ciudad', '2026-10-19T12:36'),
+      bot('Entiendo, andas fuera por ahora. La valoración es presencial en Chihuahua y la agenda se abre con 7 días de anticipación; con gusto te anoto para cuando regreses. ¿Qué día planeas estar de vuelta?', '2026-10-19T12:37'),
+      lead('Para este próximo jueves o viernes pásame agenda', '2026-10-20T10:20'),
+    ]);
+    const text = res.text.toLowerCase();
+    expect(toolIds(res), text).toContain('getAvailability');
+    expect(usesRealLabel(text), text).toBe(true);
+    expect(text, text).not.toMatch(/sin costo|gratis|sin ning[uú]n costo|no tiene costo/);
   }, 120_000);
 });
