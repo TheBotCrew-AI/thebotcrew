@@ -19,7 +19,8 @@ Sitio: `sites/the-glow/`. Fuente: chat de WhatsApp con el doctor, 15–16 oct 20
 - Días: **solo domingos**, 10:00–15:00 → `booking_horizon_days = 14` (con 7, un lead del domingo no vería el siguiente).
 - Depósito: plataforma cobra, se descuenta del tratamiento. Pesos al tipo de cambio del día: sí.
 
-## Decisiones tomadas (cambiar si el doctor dice otra cosa)
+## Decisiones tomadas
+- 2026-10-20 (instrucción del cliente): el bot habla desde la MARCA; el nombre y las credenciales del doctor solo si el paciente pregunta explícitamente (bloque autocondicionado en `offering` + regla en `houseRules`; el FAQ conserva la entrada "¿quién es el doctor?"). (cambiar si el doctor dice otra cosa)
 - El bot agenda el **tratamiento directo** (no una valoración): los tres son rápidos y el doctor quiere citar pacientes.
 - Un solo calendario GHL para los tres tratamientos; `services[].name` = llaves de `calendars`.
 - Filtro de candidatura en chat: UNA pregunta (embarazo/lactancia) → `flagAwaitingHuman` + tag `esperando-equipo`. Todo lo demás va al cuestionario; el bot nunca dice si alguien es candidato.
