@@ -382,6 +382,10 @@ supabase/
                                #      fechas desde el estatus VIVO de GHL, dedupe en bot_events appointment_status. Eventos
                                #      appointment_status/funnel_tagged/funnel_error. Seeds: Novobelle ON (e2e), Heriberto mapeado
                                #      con enabled:false hasta pasar el e2e y cargar los field ids. Ver business-logic §9.4)
+                               # 0075 repin_always_resets_round (un re-pin forzado SIEMPRE pone reactivation_round en 0,
+                               #      aunque el hilo no trajera pin: el TTL de 0072 borraba el pin viejo medio segundo antes
+                               #      del repin en el mismo turno y la ronda sobrevivía — Magda/Heriberto 2026-10-19 recibió
+                               #      la despedida en vez de un ciclo nuevo. Misma firma, mismo contrato de retorno)
   clients.sql, seed-tenants.sql# seeds (run by `supabase db reset` per config.toml)
 sites/                         # client marketing sites: static HTML, no build step, no deps
   _template/                   # starting point for a new client

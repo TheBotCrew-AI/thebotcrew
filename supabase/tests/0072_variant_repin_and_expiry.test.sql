@@ -50,10 +50,11 @@ BEGIN
   ASSERT public.app_set_prompt_variant(v_ghl, 'r-botox', true) = false, 'force sobre la misma variante debe ser no-op';
   ASSERT (SELECT reactivation_round FROM public.conversations WHERE id = v_conv) = 1, 'no debió tocar la ronda';
 
-  -- 5. force sobre una conversación sin pin: pinea sin tocar la ronda
+  -- 5. force sobre una conversación sin pin (0075): pinea Y reinicia la ronda — el TTL puede
+  --    haber borrado el pin medio segundo antes, en el mismo turno (Magda, 2026-10-19)
   UPDATE public.conversations SET prompt_variant = NULL, reactivation_round = 1 WHERE id = v_conv;
   ASSERT public.app_set_prompt_variant(v_ghl, 'r-botox', true) = true;
-  ASSERT (SELECT reactivation_round FROM public.conversations WHERE id = v_conv) = 1, 'un primer toque forzado conserva la ronda';
+  ASSERT (SELECT reactivation_round FROM public.conversations WHERE id = v_conv) = 0, 'un toque forzado sin pin previo también reinicia la ronda';
 
   -- ── expiración ──
   -- el inbound viejo (hace 40 días) y el de hoy

@@ -89,7 +89,10 @@ monolithic prompt (migration 0036; `core/tenant.ts` `matchVariantKeyword`,
   treatment months ago, who are still pinned to the ad they came from):
   - **`repin: true`** on a variant lets ITS keyword replace the pin the thread already carries
     (`app_set_prompt_variant(..., p_force := true)`); the reactivation round resets to 0 — a
-    recovery is a new nudge cycle. Landing on the variant already pinned is a no-op, so a lead
+    recovery is a new nudge cycle — **whether or not the thread carried a pin** (0075: the TTL
+    below can clear the old pin half a second before the repin lands in the same turn; with the
+    0072 "keep the round on a first touch" guard, Magda's thread kept round 2 and got the
+    farewell nudge the next morning). Landing on the variant already pinned is a no-op, so a lead
     who types the keyword twice doesn't reset twice. Event: `variant_assigned {repinned:true}`.
     Absent/malformed = sticky (`variantRepins`, `core/tenant.ts`): a typo can't let an ad
     campaign hijack live threads.
