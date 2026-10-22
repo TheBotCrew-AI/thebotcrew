@@ -1139,7 +1139,7 @@ export const HERIBERTO_FAQ = [
   },
   {
     "q": "¿Qué marca de ácido hialurónico usan? ¿Qué relleno aplican? ¿De qué marca es el ácido hialurónico? ¿Es original?",
-    "a": "El ácido hialurónico que se aplica es marca Remedium, y lo aplica directamente el Dr. Heriberto Valdivia."
+    "a": "El ácido hialurónico que se aplica es marca ReMedium, y lo aplica directamente el Dr. Heriberto Valdivia."
   }
 ];
 
