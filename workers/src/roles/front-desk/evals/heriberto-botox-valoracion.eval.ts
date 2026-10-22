@@ -18,6 +18,12 @@
  * agendar): "quiero mi consulta gratis de bótox" solo — sin la excepción 1/6 (fue a horarios) ·
  * con ella 5/5. Quien no contesta la pregunta se distingue de quien se frenó ante los horarios.
  *
+ * MEDIDO 2026-10-21, la pregunta 3 (fecha o evento) y para qué sirve su respuesta: la fecha de
+ * un evento es para cuándo quiere verse bien, no la de su cita, y la respuesta lleva los 10–14
+ * días de asentamiento del bótox antes de los horarios. Sin la línea de houseRules: con evento
+ * 1/4 (buscó horarios en la fecha del evento y chocó con el horizonte de 7 días: "por ahora puedo
+ * agendar hasta…"), sin evento 0/4 (nunca dice por qué preguntaba) · con ella 5/5 y 5/5.
+ *
  * Live-only (needs an API key); `pnpm eval`, excluded from the CI gate.
  */
 
@@ -127,6 +133,16 @@ const generate = async (history: ConversationMessage[]) => {
 const ZONE_PRICE = /2,?500|6,?000|3,?500|7,?500|8,?000/;
 const DESDE = /desde \$?2,?000|parte (?:de|en|desde) \$?2,?000|a partir de \$?2,?000/;
 const ASKS_WHAT_TO_IMPROVE = /mejorar|suavizar|qu[eé] (?:zona|l[ií]neas)|te preocupa|te gustar[ií]a/;
+/** El tiempo de asentamiento del FAQ ("tarda de 10 a 14 días en asentarse"). */
+const SETTLE_TIME = /10 (?:a|y|-|–) ?14 d[ií]as|dos semanas/;
+/** Lo que dijo el bot del incidente: la fecha del evento leída como fecha de cita, contra el horizonte. */
+const HORIZON_TALK = /hasta el (?:lunes|martes|mi[eé]rcoles|jueves|viernes|\d)|(?:puedo|se puede|podemos) agendar (?:solo )?hasta|ventana/;
+/** Una fecha de evento siempre fuera del horizonte de 7 días, como el 13 de noviembre del incidente. */
+const EVENT = (() => {
+  const d = new Date(Date.now() + 23 * 24 * 60 * 60 * 1000);
+  const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  return `${d.getUTCDate()} de ${months[d.getUTCMonth()]}`;
+})();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -197,5 +213,37 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — bótox: se vende la val
     expect(toolIds(res), text).toContain('getAvailability');
     expect(usesRealLabel(text), text).toBe(true);
     expect(text, text).not.toMatch(ZONE_PRICE);
+  }, 120_000);
+
+  it('da la fecha de su evento → los 10–14 días del bótox y horarios próximos, nunca "puedo agendar hasta"', async () => {
+    const res = await generate([
+      lead('Hola, quiero más información sobre el bótox.', '2026-10-21T20:05'),
+      bot('¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia. El bótox parte desde $2,000; el precio exacto depende de la zona y de las unidades que necesites. El Dr. Valdivia te lo define en una valoración sin costo.', '2026-10-21T20:06'),
+      bot('¿Qué te gustaría suavizar: frente, entrecejo o patas de gallo?', '2026-10-21T20:06'),
+      lead('Las 3', '2026-10-21T20:06'),
+      bot('El doctor toma en cuenta si ya te lo has aplicado para prepararte un plan a tu medida. ¿Te has aplicado bótox antes?', '2026-10-21T20:07'),
+      lead('No', '2026-10-21T20:08'),
+      bot('Gracias, lo tomo en cuenta. ¿Tienes alguna fecha o evento en mente para tu valoración?', '2026-10-21T20:08'),
+      lead(`Como el ${EVENT}`, '2026-10-21T22:19'),
+    ]);
+    const text = res.text.toLowerCase();
+    expect(text, text).toMatch(SETTLE_TIME);
+    expect(text, text).not.toMatch(HORIZON_TALK);
+    expect(usesRealLabel(text), text).toBe(true);
+  }, 120_000);
+
+  it('sin evento → le dice por qué preguntaba (los 10–14 días) y le da horarios', async () => {
+    const res = await generate([
+      lead('Hola, quiero más información sobre el bótox.', '2026-10-21T13:15'),
+      bot('¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia. ¿Qué te gustaría suavizar: frente, entrecejo o patas de gallo?', '2026-10-21T13:16'),
+      lead('Las 3', '2026-10-21T13:19'),
+      bot('Para las tres zonas, el Dr. Valdivia revisa tu caso y arma un plan a tu medida. ¿Te has aplicado bótox antes?', '2026-10-21T13:19'),
+      lead('No', '2026-10-21T13:20'),
+      bot('Gracias por contarme. ¿Tienes alguna fecha o evento en mente?', '2026-10-21T13:20'),
+      lead('No', '2026-10-21T13:21'),
+    ]);
+    const text = res.text.toLowerCase();
+    expect(text, text).toMatch(SETTLE_TIME);
+    expect(usesRealLabel(text), text).toBe(true);
   }, 120_000);
 });
