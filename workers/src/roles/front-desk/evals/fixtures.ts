@@ -1136,6 +1136,10 @@ export const HERIBERTO_FAQ = [
   {
     "q": "¿Cuántas sesiones de láser necesito? ¿Cada cuánto se hacen?",
     "a": "Entre 1 y 3 sesiones según lo que quieras mejorar: manchas y textura suelen necesitar menos, cicatrices de acné más. Se espacian de 4 a 6 semanas para que la piel se renueve por completo. Los resultados se empiezan a ver desde la segunda semana y siguen mejorando de 3 a 6 meses, porque la piel va produciendo colágeno."
+  },
+  {
+    "q": "¿Qué marca de ácido hialurónico usan? ¿Qué relleno aplican? ¿De qué marca es el ácido hialurónico? ¿Es original?",
+    "a": "El ácido hialurónico que se aplica es marca Remedium, y lo aplica directamente el Dr. Heriberto Valdivia."
   }
 ];
 
