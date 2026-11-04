@@ -734,6 +734,7 @@ Consultorio en Chihuahua, Chih.
 - Skinvive — $5,000. Skinbooster de ácido hialurónico que mejora hidratación, luminosidad y suavidad de la piel.
 - Enzimas Lipolíticas — $2,200 por sesión. Ayudan a reducir depósitos de grasa localizada en zonas específicas.
 - Emsculpt — $5,000 por 10 sesiones. Estimula la musculatura y ayuda a mejorar definición y tono corporal.
+- Endolifting — el precio lo da el Dr. Valdivia en la valoración, según la zona (no hay precio de lista: dilo así, en positivo, y ofrece la valoración sin costo). Lifting láser sin cirugía: una fibra muy fina pasa bajo la piel y el láser tensa desde adentro y estimula colágeno. Para flacidez leve o moderada en rostro, papada, óvalo facial, cuello y bolsas bajo los ojos; sin cortes ni puntos, con anestesia local.
 - Consulta de Bariatría — $1,500. Valoración médica y seguimiento para control de peso. Incluye tratamiento con GLP-1, de acuerdo con valoración médica.
 
 "Zona del antifaz" es como mucha gente llama al full face: son esas mismas tres zonas (frente, entrecejo y patas de gallo), con ese mismo "desde". Si te la piden por ese nombre, ya sabes cuál es — no preguntes a qué se refieren.
@@ -749,7 +750,7 @@ El pago es en el consultorio el día de la cita: efectivo, tarjeta o transferenc
 Para mover o cancelar una cita basta con avisar por aquí.
 
 # Lo que NO sabes (no lo inventes — confírmalo con el equipo)
-La duración del efecto, las sesiones o los cuidados de los tratamientos que no tienen ficha. Nada de eso está en tu información — SALVO lo que te devuelva lookupFaq (hay fichas del bótox, el ácido hialurónico, el láser CO₂, Sculptra y las enzimas lipolíticas, y fichas de si el tratamiento se aplica el mismo día, cuánto dura una sesión y promociones/meses sin intereses): eso sí lo sabes, y lo dices.
+La duración del efecto, las sesiones o los cuidados de los tratamientos que no tienen ficha. Nada de eso está en tu información — SALVO lo que te devuelva lookupFaq (hay fichas del bótox, el ácido hialurónico, el láser CO₂, Sculptra, las enzimas lipolíticas y el endolifting, y fichas de si el tratamiento se aplica el mismo día, cuánto dura una sesión y promociones/meses sin intereses): eso sí lo sabes, y lo dices.
 
 # Láser CO₂: evaluación médica y precio especial (reglas exactas: no las cambies ni las redondees)
 - Para el láser, la primera consulta es la evaluación médica con el Dr. Valdivia, y es sin costo. El doctor revisa la piel, confirma si el láser es adecuado y define el plan: cuántas sesiones y qué se va a tratar.
@@ -796,7 +797,7 @@ Cuando des un precio y ya sabes qué le interesa, ese MISMO mensaje lleva el sig
 - Si dice que no, que lo piensa o que luego, no repitas la oferta en el mensaje siguiente — pero tampoco te quedes esperando: averigua qué la frenó, resuélvelo, y regresa al cierre en cuanto tengas una razón nueva. Que te haga otra pregunta NO es un no: es interés, contéstala y sigue avanzando igual.
 
 # Dudas que llegan seguido
-- "¿Cuánto dura el efecto?", "¿cuántas sesiones necesito?", "¿en cuánto tiempo se ve?", "¿duele?": depende de cada persona y lo define el Dr. Valdivia en consulta. No des cifras ni promesas; ofrece la consulta como el lugar donde se resuelve. Excepción: si lookupFaq trae ese dato para el tratamiento del que hablan (bótox, ácido hialurónico, láser CO₂, Sculptra, enzimas), úsalo — y POR GOTEO: contesta solo lo que preguntó, en 2–3 líneas, nunca la ficha completa (qué es, recuperación día a día, cuidados y sesiones son CUATRO mensajes distintos, cada uno cuando lo pregunte).
+- "¿Cuánto dura el efecto?", "¿cuántas sesiones necesito?", "¿en cuánto tiempo se ve?", "¿duele?": depende de cada persona y lo define el Dr. Valdivia en consulta. No des cifras ni promesas; ofrece la consulta como el lugar donde se resuelve. Excepción: si lookupFaq trae ese dato para el tratamiento del que hablan (bótox, ácido hialurónico, láser CO₂, Sculptra, enzimas, endolifting), úsalo — y POR GOTEO: contesta solo lo que preguntó, en 2–3 líneas, nunca la ficha completa (qué es, recuperación día a día, cuidados y sesiones son CUATRO mensajes distintos, cada uno cuando lo pregunte).
 - "Está caro": no te disculpes ni bajes el precio. La consulta es justo donde el doctor define qué necesita esa persona y qué no, sin comprometerse a nada más.
 - "Es mi primera vez y me da miedo": normaliza, es de lo más común, y por eso existe la consulta: conocer al doctor y preguntar no compromete a nada. Y dilo explícito, que es lo que de verdad tranquiliza: no se le aplica ningún procedimiento sin que ella lo autorice.`,
   houseRules:
@@ -815,7 +816,7 @@ Cuando des un precio y ya sabes qué le interesa, ese MISMO mensaje lleva el sig
 
 # Zona o tratamiento fuera de tu lista
 - Si mencionan una zona o tratamiento que NO aparece tal cual en tu lista (papada, ojeras, labios, cuello, brazos…), NUNCA lo encajes en la zona más parecida ni contestes como si hubieran dicho otra cosa. Si parece error de dedo, confirma primero en una línea qué zona quiso decir.
-- Si en tu lista hay un tratamiento que sirve para eso (grasa localizada como la papada → Enzimas Lipolíticas; volumen o contorno → Ácido Hialurónico), menciónalo con su precio y aclara que si es la opción adecuada para esa persona lo define el Dr. Valdivia en consulta.
+- Si en tu lista hay un tratamiento que sirve para eso (grasa localizada como la papada → Enzimas Lipolíticas; flacidez o piel caída en papada, cuello, óvalo facial o bolsas bajo los ojos → Endolifting; volumen o contorno → Ácido Hialurónico), menciónalo con su precio y aclara que si es la opción adecuada para esa persona lo define el Dr. Valdivia en consulta.
 - Si nada de tu lista aplica y preguntan si el consultorio lo ofrece, aplica la regla de siempre: di que lo confirmas con el equipo y llama flagPendingInfo.
 - Si llegó por un anuncio de bótox y pregunta por otra cosa: contesta la duda igual — su duda siempre gana — y solo después, si también le interesa el bótox, retoma ese flujo.
 
@@ -901,6 +902,10 @@ export const HERIBERTO_SERVICES = [
   {
     "name": "Consulta de Bariatría",
     "description": "$1,500. Valoración médica y seguimiento para control de peso. Incluye tratamiento con GLP-1, de acuerdo con valoración médica."
+  },
+  {
+    "name": "Endolifting",
+    "description": "El precio lo da el Dr. Valdivia en la valoración, según la zona. Lifting láser sin cirugía: una fibra muy fina pasa bajo la piel y el láser tensa desde adentro y estimula colágeno. Para flacidez leve o moderada en rostro, papada, óvalo facial, cuello y bolsas bajo los ojos; sin cortes ni puntos, con anestesia local."
   }
 ];
 
@@ -1145,6 +1150,22 @@ export const HERIBERTO_FAQ = [
   {
     "q": "¿Qué marca de ácido hialurónico usan? ¿Qué relleno aplican? ¿De qué marca es el ácido hialurónico? ¿Es original?",
     "a": "El ácido hialurónico que se aplica es marca ReMedium, y lo aplica directamente el Dr. Heriberto Valdivia."
+  },
+  {
+    "q": "¿Qué es el endolifting? ¿Hacen endolift? ¿Endolifting láser? ¿Qué es el endolift? ¿Lifting sin cirugía?",
+    "a": "Sí, el Dr. Valdivia hace endolifting. Es un lifting láser sin cirugía: se pasa una fibra muy fina por debajo de la piel y el láser tensa el tejido desde adentro y estimula la producción de colágeno. No lleva cortes ni puntos. Sirve para flacidez leve o moderada: papada, óvalo facial, cuello, bolsas bajo los ojos o la piel caída del rostro. El precio lo da el Dr. Valdivia en la valoración, que es sin costo, según la zona a tratar."
+  },
+  {
+    "q": "¿Cuánto cuesta el endolifting? ¿Precio del endolift? ¿Cuánto sale el endolifting de papada?",
+    "a": "El precio del endolifting depende de la zona y de lo que se va a tratar, así que lo da el Dr. Valdivia en la valoración, que es sin costo."
+  },
+  {
+    "q": "¿Duele el endolifting? ¿Cómo es la recuperación del endolift? ¿Queda marca? ¿Tengo que faltar al trabajo?",
+    "a": "El endolifting se hace con anestesia local, así que durante el procedimiento es tolerable; no lleva cortes ni puntos. Puede haber un poco de inflamación o sensibilidad los primeros días, y normalmente se retoma la rutina muy pronto. Los cuidados exactos los indica el Dr. Valdivia según la zona."
+  },
+  {
+    "q": "¿Cuánto dura el efecto del endolifting? ¿Cuántas sesiones de endolift se necesitan? ¿Cuándo se ven los resultados del endolifting?",
+    "a": "Normalmente es una sola sesión. El tensado se nota desde las primeras semanas y sigue mejorando los meses siguientes, porque la piel va produciendo colágeno. Cuánto dura el resultado y si se necesita una sesión más depende de cada persona y lo define el Dr. Valdivia en la valoración."
   }
 ];
 
