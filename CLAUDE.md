@@ -710,6 +710,10 @@ cualquier Chrome headless recibe SIGTERM a los ~2 s (ver cabecera de `render-bat
   GHL's live status wins over the hint; dedupe = `bot_events` `appointment_status` per
   (appointment, status), NOT an `appointments` row; a calendar outside the map is ignored. This is
   the ONE place the Worker writes those four funnel tags. See docs/business-logic.md §9.4, onboarding §13.
+- Out-of-area tag (2026-11-11): `fuera-de-zona` is ADDED by `updateConversationStatus` when the model
+  passes the fixed `motivo: 'fuera_de_zona'` (never inferred from the free-text `reason`). The tenant's
+  prompt defines the zone (Heriberto: the city of Chihuahua). Never removed by the bot; backfill with
+  `workers/scripts/backfill-out-of-area.mjs`. See docs/business-logic.md §5.
 - Cancelled-appointment tag (2026-08-28): `cita-cancelada` is ADDED by `cancelAppointment` and by the
   staff workflow's `cancelled` action, REMOVED by any new booking (both paths). Platform constant
   (`ghl/tags.ts`), no config, no LLM, skipped in demo. A smart-list hook for GHL reactivation

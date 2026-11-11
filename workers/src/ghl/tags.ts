@@ -45,6 +45,14 @@ export const STATUS_TAGS: Partial<Record<ConversationStatus, string>> = {
 };
 
 /**
+ * The lead lives outside the area the business serves in person. Written by
+ * `updateConversationStatus` when the model passes `motivo: 'fuera_de_zona'` —
+ * a fixed value, so the tag never depends on how the model words its free-text
+ * `reason`. The tenant's prompt defines the area. Never removed by the bot.
+ */
+export const OUT_OF_AREA_TAG = 'fuera-de-zona';
+
+/**
  * Written when the FINAL reactivation round exhausts unanswered (0049): the lead
  * received every tapered pursuit they will ever get, including the farewell.
  * NOT a STATUS_TAGS entry — the conversation status written is still `standby`;

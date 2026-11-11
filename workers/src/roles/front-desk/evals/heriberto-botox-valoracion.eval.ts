@@ -157,7 +157,9 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — bótox: se vende la val
     const text = res.text.toLowerCase();
     expect(text, text).toMatch(DESDE);
     expect(text, text).not.toMatch(ZONE_PRICE);
-    expect(text, text).toMatch(ASKS_WHAT_TO_IMPROVE);
+    // While the Buen Fin exception is in houseRules, the first question may be whether the lead
+    // comes for that promotion; drop the alternative when the exception is removed.
+    expect(text, text).toMatch(new RegExp(`${ASKS_WHAT_TO_IMPROVE.source}|buen fin`));
     expect(toolIds(res), text).not.toContain('getAvailability');
   }, 120_000);
 

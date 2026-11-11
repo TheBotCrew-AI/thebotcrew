@@ -10,13 +10,17 @@
  * ran its course both land in `standby` and look identical there — so a stated
  * reason is additionally logged as `lead_disqualified` (0042). It stays free
  * text: the reason worth catching is the one we didn't predict.
+ *
+ * `motivo` is the structured twin of `reason`, for the few reasons code acts on.
+ * `fuera_de_zona` writes the `fuera-de-zona` tag — even when the status change is
+ * refused (0044), since where the lead lives is true whatever the status.
  */
 
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { logBotEvent, updateConversationStatus } from '../../../db/queries.js';
 import { GhlClient } from '../../../ghl/client.js';
-import { NO_PROMOS_TAG, STATUS_TAGS } from '../../../ghl/tags.js';
+import { NO_PROMOS_TAG, OUT_OF_AREA_TAG, STATUS_TAGS } from '../../../ghl/tags.js';
 import { queueCapiStatusEvent } from '../../../meta/capi.js';
 import { resolveAgentContext } from './agent-context.js';
 
@@ -46,9 +50,16 @@ export const updateConversationStatusTool = createTool({
           'Obligatorio cuando lo descalificas porque su negocio no encaja (ej. "no agenda citas"). ' +
           'Déjalo vacío cuando la conversación simplemente terminó su curso normal.',
       ),
+    motivo: z
+      .enum(['fuera_de_zona'])
+      .optional()
+      .describe(
+        'Motivo fijo, sólo cuando aplica: fuera_de_zona = el lead vive fuera de la zona que atiende el negocio ' +
+          'y no piensa venir. Además del reason, no en lugar de él.',
+      ),
   }),
   outputSchema: z.object({ ok: z.boolean() }),
-  execute: async ({ status, reason }, ctx) => {
+  execute: async ({ status, reason, motivo }, ctx) => {
     const { tenant, turn } = resolveAgentContext(ctx);
 
     // Demo roleplay never mutates real state: a fake customer's "ya no me interesa"
@@ -60,6 +71,14 @@ export const updateConversationStatusTool = createTool({
     }
 
     const applied = await updateConversationStatus(turn.ghlConversationId, status);
+
+    if (motivo === 'fuera_de_zona') {
+      try {
+        await new GhlClient(tenant.tenantId).addContactTags(turn.ghlContactId, [OUT_OF_AREA_TAG]);
+      } catch (e) {
+        console.error('[updateConversationStatus] out-of-area tag failed:', e instanceof Error ? e.message : String(e));
+      }
+    }
 
     // Refused (0044): the lead is `awaiting_human` and this is `standby`/`completed`.
     // Nothing changed, so nothing downstream should act as if it had — no tag on the
@@ -82,7 +101,11 @@ export const updateConversationStatusTool = createTool({
     // despite the argument's description — so it would pollute the 0042 audit
     // (`payload->>'reason' … group by`) with every booked lead. Dropped, not logged.
     if (reason && status !== 'completed') {
-      await logBotEvent(tenant.clientId, turn.ghlConversationId, 'lead_disqualified', { status, reason });
+      await logBotEvent(tenant.clientId, turn.ghlConversationId, 'lead_disqualified', {
+        status,
+        reason,
+        ...(motivo ? { motivo } : {}),
+      });
     }
 
     // Mirror the state onto the GHL contact as a tag (transparency / sync).

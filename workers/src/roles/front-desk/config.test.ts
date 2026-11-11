@@ -185,6 +185,17 @@ describe('bookingPayment (0062)', () => {
     expect(scopeBookingPayment(c, null).bookingPayment).toBeNull();
   });
 
+  it('deposit_notes: a variant with its own line gets it, the others keep deposit_note', () => {
+    const c = parseFrontDeskConfig({
+      ...base,
+      bookingPayment: { amount: 500, deposit_note: 'al doble', deposit_notes: { bf: 'se descuenta del total' }, only_variants: ['i01', 'bf'] },
+    } as never);
+    expect(scopeBookingPayment(c, 'bf').bookingPayment?.depositNote).toBe('se descuenta del total');
+    expect(scopeBookingPayment(c, 'i01')).toBe(c);
+    expect(scopeBookingPayment(c, 'i01').bookingPayment?.depositNote).toBe('al doble');
+    expect(scopeBookingPayment(c, 'a02').bookingPayment).toBeNull();
+  });
+
   it('without only_variants every conversation pays, pinned or not', () => {
     const c = parseFrontDeskConfig({ ...base, bookingPayment: { amount: 500 } } as never);
     expect(scopeBookingPayment(c, 'a02')).toBe(c);

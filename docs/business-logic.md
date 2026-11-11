@@ -989,6 +989,23 @@ the CAMPAIGN's, and a second campaign brings its own. The golden cases are
 the copy in `evals/fixtures.ts`, regenerated with `node workers/scripts/sync-botcrew-fixture.mjs`,
 and `evals/prompt-drift.eval.ts` compares it byte-for-byte against prod.
 
+**Second user — Heriberto's location filter (2026-11-08, `houseRules` "# Si no vive en la ciudad
+de Chihuahua").** The doctor sees patients only in person, in Chihuahua city. When a lead asks where
+the clinic is, the bot answers and asks back where they're writing from; a lead who lives outside
+the **city** of Chihuahua (Leo, 2026-11-11: only the city — Juárez, Cuauhtémoc, Delicias are out;
+on 11-08 it was the whole state) and does not say they'll come gets one warm goodbye ("si algún
+día vienes, con gusto te apoyamos") and `standby` with reason `"fuera de Chihuahua: <lugar>"` and
+**`motivo: 'fuera_de_zona'`** — the fixed value is what writes the `fuera-de-zona` tag on the GHL
+contact (`ghl/tags.ts` `OUT_OF_AREA_TAG`). The tag keys on `motivo`, never on the reason text: in
+the first three days the model wrote the reason in the requested format once out of eight. The
+tag is written even when the status change is refused (0044). Contacts from before the tag were
+backfilled with `workers/scripts/backfill-out-of-area.mjs` (classify → human review of the CSV →
+apply). Living elsewhere but visiting is not a no.
+`standby`, not `opted_out`: the bot is not muted, so a lead who writes back later is served. It
+reverses Leo's 2026-10-09 "no city filter" (ads are geo-limited, but out-of-state leads still
+arrive). It lives in `houseRules`, not `qualificationNotes`, because it is tenant-wide: every
+campaign variant replaces `qualificationNotes`. Golden cases: `evals/heriberto-fuera-chihuahua.eval.ts`.
+
 ## 5a. Tenants that don't book through the bot (`bookingEnabled: false`)
 
 Some tenants have **no calendar the bot can trust**. MADI Skin Care is the reference case:
@@ -1349,6 +1366,15 @@ variant cannot carry it. First user: Heriberto's PLAN offer ("Primera Visita de 
 Facial", $500 deposit that is part of a $1,000 treatment credit; his other 12 campaigns keep
 "se paga en el consultorio"). Holds already opened are untouched — they carry their own
 `stripe_account`.
+
+**A deposit line per campaign (`deposit_notes`, 2026-11-09).** `deposit_note` is tenant-wide, and
+two paying offers of one tenant can treat the same $500 differently: Heriberto's PLAN credits it
+"al doble", his Buen Fin promotion (variants `bf` / `bf-wa`: Bótox Full Face $3,750 + Hollywood
+Peel, reserved 9–17 Nov 2026) subtracts it from the total. `"deposit_notes": {"<variant>": "…"}`
+gives a variant its own line; `scopeBookingPayment` swaps it in for conversations pinned to that
+variant, and a variant without an entry keeps `deposit_note`. A wrong line here is money promised
+by the bot, which is why it is config read by code and not a sentence in the variant's text
+asking the model to ignore another sentence. Golden cases: `evals/heriberto-buenfin.eval.ts`.
 
 **When the policy is said (`policy_note`, 2026-09-26).** By default the first slot offer carries
 "se confirma con el pago de $X, y pagada se reagenda pero ya no se cancela" (no surprises, Leo

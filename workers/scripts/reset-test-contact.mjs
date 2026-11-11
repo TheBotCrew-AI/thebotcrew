@@ -32,9 +32,10 @@ const TAGS = [
   'cita-pagada',
   'apartado-vencido',
   'pago-revisar',
+  'no-promos',
 ];
-// Interest tags (0058) are per service, so they are matched by prefix, not listed.
-const TAG_PREFIXES = ['interes-'];
+// Segment tags (0058, 0073) are per service / zone / objection, so they are matched by prefix.
+const TAG_PREFIXES = ['interes-', 'interes:', 'zona:', 'objecion:'];
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 const { data, error } = await supabase

@@ -13,11 +13,13 @@ import { updateConversationStatusTool } from './update-conversation-status.js';
 const tenant = { tenantId: 't1', clientId: 'client1', ghlLocationId: 'loc1', config: { businessName: 'X', timezone: 'America/Mexico_City' } } as unknown as TenantContext;
 const turn = { ghlContactId: 'c1', ghlConversationId: 'conv1' } as TurnContext;
 const ctx = { requestContext: { get: (k: string) => (k === 'tenant' ? tenant : k === 'turn' ? turn : undefined) } };
-const run = (status: string, reason?: string) =>
-  (updateConversationStatusTool.execute as (i: { status: string; reason?: string }, c: typeof ctx) => Promise<{ ok: boolean }>)(
-    { status, reason },
-    ctx,
-  );
+const run = (status: string, reason?: string, motivo?: string) =>
+  (
+    updateConversationStatusTool.execute as (
+      i: { status: string; reason?: string; motivo?: string },
+      c: typeof ctx,
+    ) => Promise<{ ok: boolean }>
+  )({ status, reason, motivo }, ctx);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -81,6 +83,43 @@ describe('updateConversationStatus tool', () => {
   it('an applied status change reaches the Meta CAPI hook (0048; helper filters to `completed`)', async () => {
     await run('completed');
     expect(queueCapiStatusEvent).toHaveBeenCalledWith(tenant, 'conv1', 'completed');
+  });
+});
+
+describe('updateConversationStatus tool — motivo fuera_de_zona', () => {
+  it('writes fuera-de-zona next to the status tag and logs the motivo', async () => {
+    await run('standby', 'fuera de Chihuahua: Monterrey', 'fuera_de_zona');
+    expect(ghl.addContactTags).toHaveBeenCalledWith('c1', ['fuera-de-zona']);
+    expect(ghl.addContactTags).toHaveBeenCalledWith('c1', ['bot-standby']);
+    expect(q.logBotEvent).toHaveBeenCalledWith('client1', 'conv1', 'lead_disqualified', {
+      status: 'standby',
+      reason: 'fuera de Chihuahua: Monterrey',
+      motivo: 'fuera_de_zona',
+    });
+  });
+
+  it('the tag never depends on the reason text: a reason that says "fuera" alone tags nothing', async () => {
+    await run('standby', 'vive fuera de Chihuahua');
+    expect(ghl.addContactTags).not.toHaveBeenCalledWith('c1', ['fuera-de-zona']);
+  });
+
+  it('tags even when the status change is refused (0044): where she lives is true either way', async () => {
+    vi.mocked(q.updateConversationStatus).mockResolvedValue(false);
+    await run('standby', 'fuera de Chihuahua: Torreón', 'fuera_de_zona');
+    expect(ghl.addContactTags).toHaveBeenCalledTimes(1);
+    expect(ghl.addContactTags).toHaveBeenCalledWith('c1', ['fuera-de-zona']);
+  });
+
+  it('a failed tag write never fails the tool or skips the status tag', async () => {
+    ghl.addContactTags.mockRejectedValueOnce(new Error('ghl 500'));
+    const res = await run('standby', 'fuera de Chihuahua: Juárez', 'fuera_de_zona');
+    expect(res).toEqual({ ok: true });
+    expect(ghl.addContactTags).toHaveBeenLastCalledWith('c1', ['bot-standby']);
+  });
+
+  it('rejects an unknown motivo at the schema', async () => {
+    const parsed = await updateConversationStatusTool.inputSchema!['~standard'].validate({ status: 'standby', motivo: 'otro' });
+    expect('issues' in parsed && parsed.issues).toBeTruthy();
   });
 });
 

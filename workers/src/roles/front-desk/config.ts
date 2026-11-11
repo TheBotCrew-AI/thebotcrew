@@ -42,6 +42,10 @@ export const bookingPaymentSchema = z.object({
   /** What the deposit is, in the tenant's words (rendered into the prompt): "se descuenta del
    *  costo de la consulta", "es una cuota de reservación", … Absent = nothing is claimed. */
   depositNote: z.string().optional(),
+  /** `depositNote` per campaign variant, keyed by variant key: two offers of one tenant can
+   *  treat the same deposit differently ("se acredita al doble" vs "se descuenta del total").
+   *  Applied by `scopeBookingPayment`; a variant without an entry keeps `depositNote`. */
+  depositNotes: z.record(z.string(), z.string().min(1)).optional(),
   /** Card-statement suffix so the lead recognizes the charge ("THE BOT CREW* DR VALDIVIA").
    *  Stripe caps the suffix at 22 characters; letters/digits/spaces only. */
   statementSuffix: z.string().max(22).regex(/^[A-Za-z0-9 ]*$/).optional(),
@@ -81,6 +85,7 @@ export function parseBookingPayment(raw: unknown): BookingPaymentConfig | null {
     deadlineMarginHours: o.deadline_margin_hours ?? o.deadlineMarginHours,
     reminderHoursBefore: o.reminder_hours_before ?? o.reminderHoursBefore,
     depositNote: o.deposit_note ?? o.depositNote,
+    depositNotes: o.deposit_notes ?? o.depositNotes,
     statementSuffix: o.statement_suffix ?? o.statementSuffix,
     stripeAccount: o.stripe_account ?? o.stripeAccount,
     platformFee: o.platform_fee ?? o.platformFee,
@@ -293,11 +298,15 @@ export function parseFrontDeskConfig(raw: RawTenantConfig): FrontDeskConfig {
  * not pinned to one of them books as if the tenant had no booking_payment — no deposit
  * rule in the prompt, no hold, no link. Called where the turn's config is built (the
  * agent's instructions and the tools), the only two places that know the pinned variant.
+ * A variant with its own entry in `depositNotes` gets that line as its `depositNote`.
  */
 export function scopeBookingPayment(config: FrontDeskConfig, promptVariant?: string | null): FrontDeskConfig {
-  const only = config.bookingPayment?.onlyVariants;
-  if (!only || (promptVariant && only.includes(promptVariant))) return config;
-  return { ...config, bookingPayment: null };
+  const payment = config.bookingPayment;
+  if (!payment) return config;
+  const only = payment.onlyVariants;
+  if (only && !(promptVariant && only.includes(promptVariant))) return { ...config, bookingPayment: null };
+  const ownNote = promptVariant ? payment.depositNotes?.[promptVariant] : undefined;
+  return ownNote ? { ...config, bookingPayment: { ...payment, depositNote: ownNote } } : config;
 }
 
 /** Hold amount for a service, in cents: the service's own `deposit` wins over the tenant amount. */
