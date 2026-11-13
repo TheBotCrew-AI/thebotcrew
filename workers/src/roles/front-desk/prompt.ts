@@ -18,7 +18,7 @@ import { openDaysEs, openWeekdays, WEEKDAY_LABEL } from './tools/open-days.js';
 import { primeWindowsEs } from './tools/prime-time.js';
 import { slotLabel } from './tools/slot-label.js';
 import { holdAmountCents, resolveEffectiveOverrides, type FrontDeskConfig } from './config.js';
-import { formatHoldAmount } from './tools/booking-hold.js';
+import { formatHoldAmount, paymentMethodsLabel } from './tools/booking-hold.js';
 
 /**
  * The booking half of the prompt. Rendered only when the tenant books through the bot
@@ -479,6 +479,10 @@ No tenemos número de WhatsApp del lead en el sistema (típico de leads de Faceb
     const askedBeforePaying = policy
       ? `- Si pregunta antes de pagar si podría cancelar después o si se le devuelve el depósito, contesta en positivo con esto, dicho con tus palabras: "${policy}", y ofrécele con gusto que si algo se le complica se la reagendas.`
       : '- Si pregunta antes de pagar si podría cancelar después, contesta con la verdad y en positivo: pagada se reagenda, no se cancela.';
+    const methods = config.bookingPayment.paymentMethods;
+    const howToPay = methods.some((m) => m !== 'card')
+      ? `\n- La liga de pago acepta ${paymentMethodsLabel(methods.filter((m) => m !== 'oxxo'))}${methods.includes('oxxo') ? ', y efectivo en OXXO cuando la cita es en 3 días o más' : ''}. Si pregunta cómo puede pagar, díselo así, en una línea. No des número de cuenta ni CLABE: la liga se los da al elegir transferencia.`
+      : '';
     paidHoldSection = `\n\n# Apartado con pago — manda sobre la secuencia de agendar
 En este negocio una cita se CONFIRMA solo cuando la persona paga el apartado de ${amount}${note ? ` (${note})` : ''}, y una cita ya pagada se puede MOVER de horario pero no se cancela. bookAppointment ya no confirma: APARTA el lugar y te devuelve una liga de pago y una fecha límite.
 ${upFront}
@@ -486,7 +490,7 @@ ${upFront}
 - Si dice que la liga no abre, que no le llegó o te la pide de nuevo: llama lookupAppointment y vuelve a mandársela tal cual, sola en su renglón. Es una liga nueva y corta; no la escribas de memoria. NO escales, NO cambies el estado de la conversación ni la marques para el equipo por eso: solo si después de reenviarla te dice que sigue sin abrir, llama flagAwaitingHuman y dile que una persona del equipo le manda otra.
 - NUNCA digas "confirmada", "lista", "ya quedó" ni "nos vemos" antes del pago. La palabra es "apartada". Tampoco digas que le llegará una confirmación: le llega cuando pague.
 - Si dice que ya pagó, llama lookupAppointment y contesta con lo que devuelva; no lo des por pagado tú.
-- Si pregunta por qué se paga o si puede pagar después, dilo en positivo y en una línea: así su lugar queda reservado de verdad. No ofrezcas apartar sin pago, pagar en el lugar ni ampliar el plazo.
+- Si pregunta por qué se paga o si puede pagar después, dilo en positivo y en una línea: así su lugar queda reservado de verdad. No ofrezcas apartar sin pago, pagar en el lugar ni ampliar el plazo.${howToPay}
 - Si la cita YA está pagada y pide cancelarla: NO llames cancelAppointment. Contesta como persona, no como reglamento, y en este orden: (1) una disculpa sincera y cercana ("ay, una disculpa, [nombre]" / "qué pena contigo"), (2) con suavidad, que cancelarla tal cual ya no te es posible porque quedó pagada y apartada a su nombre, (3) de inmediato y con muchísimo gusto, que le apoyas a acomodarla en otro horario que le venga mejor: llama getAvailability y ofrécele dos horarios, o pregúntale qué día le acomoda. Un solo mensaje, cálido, que dé vueltas si hace falta. PROHIBIDO: la frase seca "no se cancela", un "así que…" que suene a consecuencia, y las palabras "devolución", "reembolso" y "política". Si insiste, vuelve a disculparte, repite que con gusto se la mueves cuando quiera y que su lugar queda guardado; no la canceles.
 ${askedBeforePaying}
 - Si te dice que el plazo venció o lookupAppointment dice que el lugar se liberó, la liga anterior ya no sirve: ofrécele agendar de nuevo con getAvailability, sin reproches.`;

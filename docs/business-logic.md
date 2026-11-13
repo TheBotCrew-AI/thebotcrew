@@ -1511,7 +1511,23 @@ deadline. `reminder_hours_before: 0` turns it off per tenant; changing `hold_hou
 `deadline_margin_hours`, `quiet_hours` or the reminder offset changes holds created afterwards —
 an existing hold keeps the deadline the lead was told.
 
-**Deliberately out of v1:** OXXO/SPEI (a voucher can take 3 days, longer than the hold).
+**Transfer and cash (`payment_methods`, 2026-11-13, no migration — a key inside the jsonb).**
+`"payment_methods": ["card","spei","oxxo"]` makes the same link accept a SPEI bank transfer
+(Stripe `customer_balance` / `mx_bank_transfer`: each lead gets their own CLABE, Stripe reconciles
+it, usually in minutes) and an OXXO cash voucher. Absent = card only, byte-identical to before.
+Both are asynchronous: the session completes `unpaid` and the webhook settles on
+`checkout.session.async_payment_succeeded` (it already ignored anything not `paid`), so **both
+Stripe endpoints (platform + Connect) must be subscribed to that event**, and a Connect tenant
+must turn the two methods on in ITS Stripe dashboard. OXXO has two guards, because the voucher
+is payable until the end of the next day and Stripe confirms the cash up to a business day after:
+- it is offered only when the cita is ≥ 72 h away (`checkoutMethodsFor`);
+- the expiry cron reads the session before releasing; a voucher still in flight moves the
+  deadline to voucher expiry + 24 h, capped at cita − `deadline_margin_hours`, and the hold goes
+  back to `pending` (`extendedDueMs`). A pending SPEI gets no extra time. A payment that still
+  lands after the release is the existing `paid_late` → `pago-revisar`.
+The tool result and the prompt name the methods ("tarjeta, transferencia SPEI o efectivo en
+OXXO"); the bot never gives a CLABE — the Checkout page does. Eval: `evals/payment-methods.eval.ts`.
+
 Stripe Connect landed in 0064, the reminder in 0065 (above).
 
 Evals: `evals/booking-hold.eval.ts` (the link verbatim and ending where the code ends, no

@@ -530,6 +530,7 @@ describe('bookAppointment — paid confirmation (0062)', () => {
       dueAt: '2026-07-10T15:00:00.000Z',
       amountLabel: '$500 MXN',
       dueLabel: 'viernes, 10 de julio, 10:00 a.m.',
+      methodsLabel: 'tarjeta',
     });
     ghl.cancelAppointment.mockResolvedValue(undefined);
   });

@@ -7,15 +7,16 @@ vi.mock('../payments/stripe.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../payments/stripe.js')>()),
   getStripeEnv: vi.fn(),
   expireCheckoutSession: vi.fn(),
+  getPendingCheckoutPayment: vi.fn(),
 }));
 const ghl = { cancelAppointment: vi.fn(), addContactTags: vi.fn(), removeContactTags: vi.fn() };
 vi.mock('../ghl/client.js', () => ({ GhlClient: vi.fn(() => ghl) }));
 
 import * as q from '../db/queries.js';
-import { expireCheckoutSession, getStripeEnv } from '../payments/stripe.js';
+import { expireCheckoutSession, getPendingCheckoutPayment, getStripeEnv } from '../payments/stripe.js';
 import { CANCELLED_APPOINTMENT_TAG, HOLD_EXPIRED_TAG, PAYMENT_PENDING_TAG } from '../ghl/tags.js';
 import { sendSystemMessage } from './system-message.js';
-import { runExpiredHolds } from './hold-expiry-runner.js';
+import { OXXO_CONFIRMATION_GRACE_MS, extendedDueMs, runExpiredHolds } from './hold-expiry-runner.js';
 
 const tenant = {
   tenantId: 't1',
@@ -55,6 +56,8 @@ beforeEach(() => {
   vi.mocked(q.getConversationPersona).mockResolvedValue({ leadTimezone: null } as never);
   vi.mocked(getStripeEnv).mockReturnValue({ secretKey: 'sk', webhookSecret: 'wh', mode: 'test' });
   vi.mocked(expireCheckoutSession).mockResolvedValue('expired');
+  vi.mocked(getPendingCheckoutPayment).mockResolvedValue(null);
+  vi.mocked(q.moveHold).mockResolvedValue(true);
   vi.mocked(sendSystemMessage).mockResolvedValue('sent');
   ghl.cancelAppointment.mockResolvedValue(undefined);
   ghl.addContactTags.mockResolvedValue(undefined);
@@ -64,13 +67,13 @@ beforeEach(() => {
 describe('runExpiredHolds', () => {
   it('nothing due → zeros, no calls', async () => {
     vi.mocked(q.claimExpiredHolds).mockResolvedValue([]);
-    expect(await runExpiredHolds()).toEqual({ claimed: 0, expired: 0, retried: 0, raced: 0 });
+    expect(await runExpiredHolds()).toEqual({ claimed: 0, expired: 0, retried: 0, raced: 0, extended: 0 });
     expect(ghl.cancelAppointment).not.toHaveBeenCalled();
   });
 
   it('happy path: GHL cancel → Stripe expire → expired → appointments row → tags → event → reopen → message', async () => {
     const res = await runExpiredHolds();
-    expect(res).toEqual({ claimed: 1, expired: 1, retried: 0, raced: 0 });
+    expect(res).toEqual({ claimed: 1, expired: 1, retried: 0, raced: 0, extended: 0 });
     expect(ghl.cancelAppointment).toHaveBeenCalledWith('appt1');
     expect(expireCheckoutSession).toHaveBeenCalledWith(expect.anything(), 'cs_1', null);
     expect(q.finishHold).toHaveBeenCalledWith('hold-1', 'expired');
@@ -92,7 +95,7 @@ describe('runExpiredHolds', () => {
     ghl.cancelAppointment.mockRejectedValue(new Error('500'));
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = await runExpiredHolds();
-    expect(res).toEqual({ claimed: 1, expired: 0, retried: 1, raced: 0 });
+    expect(res).toEqual({ claimed: 1, expired: 0, retried: 1, raced: 0, extended: 0 });
     expect(q.finishHold).toHaveBeenCalledWith('hold-1', 'pending');
     expect(q.logBotEvent).toHaveBeenCalledWith('client1', 'conv1', 'payment_error', expect.objectContaining({ stage: 'expire_cancel_appointment' }));
     expect(expireCheckoutSession).not.toHaveBeenCalled();
@@ -104,7 +107,7 @@ describe('runExpiredHolds', () => {
     vi.mocked(q.finishHold).mockResolvedValue(false);
     const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const res = await runExpiredHolds();
-    expect(res).toEqual({ claimed: 1, expired: 0, retried: 0, raced: 1 });
+    expect(res).toEqual({ claimed: 1, expired: 0, retried: 0, raced: 1, extended: 0 });
     expect(q.logAppointment).not.toHaveBeenCalled();
     expect(ghl.addContactTags).not.toHaveBeenCalled();
     expect(sendSystemMessage).not.toHaveBeenCalled();
@@ -143,5 +146,54 @@ describe('runExpiredHolds', () => {
     expect(res.retried + res.expired).toBe(2);
     expect(q.finishHold).toHaveBeenCalledWith('hold-1', 'pending');
     spy.mockRestore();
+  });
+});
+
+describe('OXXO voucher in flight (payment_methods)', () => {
+  const HOUR = 3600_000;
+  // The cita (claimed()) is 2026-09-23 17:00Z; "now" is the due instant.
+  const NOW = Date.parse('2026-09-21T18:00:00Z');
+  const CITA = Date.parse('2026-09-23T17:00:00.000Z');
+
+  it('extendedDueMs: voucher expiry + grace, capped at cita − margin; nothing for SPEI or no payment', () => {
+    const voucher = NOW + 6 * HOUR;
+    expect(extendedDueMs({ kind: 'oxxo', voucherExpiresAtMs: voucher }, CITA, 2, NOW)).toBe(voucher + OXXO_CONFIRMATION_GRACE_MS);
+    const late = CITA - 3 * HOUR;
+    expect(extendedDueMs({ kind: 'oxxo', voucherExpiresAtMs: late }, CITA, 2, NOW)).toBe(CITA - 2 * HOUR);
+    expect(extendedDueMs({ kind: 'bank_transfer' }, CITA, 2, NOW)).toBeNull();
+    expect(extendedDueMs(null, CITA, 2, NOW)).toBeNull();
+    // Grace already used up (a second pass after the extension) → release.
+    expect(extendedDueMs({ kind: 'oxxo', voucherExpiresAtMs: NOW - OXXO_CONFIRMATION_GRACE_MS }, CITA, 2, NOW)).toBeNull();
+  });
+
+  it('a pending OXXO voucher → deadline moved, back to pending, no GHL cancel, no message', async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    try {
+      vi.mocked(getPendingCheckoutPayment).mockResolvedValue({ kind: 'oxxo', voucherExpiresAtMs: NOW + 6 * HOUR });
+      const res = await runExpiredHolds();
+      expect(res).toEqual({ claimed: 1, expired: 0, retried: 0, raced: 0, extended: 1 });
+      expect(getPendingCheckoutPayment).toHaveBeenCalledWith(expect.anything(), 'cs_1', null);
+      expect(q.moveHold).toHaveBeenCalledWith('appt1', '2026-09-23T17:00:00.000Z', new Date(NOW + 30 * HOUR).toISOString());
+      expect(q.finishHold).toHaveBeenCalledWith('hold-1', 'pending');
+      expect(ghl.cancelAppointment).not.toHaveBeenCalled();
+      expect(sendSystemMessage).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a pending SPEI transfer gets no extra time → released as usual', async () => {
+    vi.mocked(getPendingCheckoutPayment).mockResolvedValue({ kind: 'bank_transfer' });
+    const res = await runExpiredHolds();
+    expect(res.expired).toBe(1);
+    expect(q.moveHold).not.toHaveBeenCalled();
+    expect(ghl.cancelAppointment).toHaveBeenCalledWith('appt1');
+  });
+
+  it('Stripe read fails → released as usual (an unreadable session is not a payment)', async () => {
+    vi.mocked(getPendingCheckoutPayment).mockRejectedValue(new Error('500'));
+    const res = await runExpiredHolds();
+    expect(res.expired).toBe(1);
+    expect(q.moveHold).not.toHaveBeenCalled();
   });
 });

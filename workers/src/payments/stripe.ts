@@ -14,8 +14,8 @@
  * signed with the CONNECT endpoint's secret (`STRIPE_CONNECT_WEBHOOK_SECRET`), a
  * second signing secret at the same URL.
  *
- * Thin fetch client, no SDK: three calls (create a Checkout Session, expire one,
- * verify a webhook signature). The SDK would pull Node shims into the Worker
+ * Thin fetch client, no SDK: create a Checkout Session, read / expire one, verify a
+ * webhook signature. The SDK would pull Node shims into the Worker
  * bundle for what is two form-encoded POSTs and one HMAC.
  *
  * Secrets: `STRIPE_SECRET_KEY` (sk_live_/sk_test_), `STRIPE_WEBHOOK_SECRET` (whsec_…,
@@ -83,7 +83,39 @@ export interface CreateCheckoutSessionInput {
   stripeAccount?: string;
   /** With `stripeAccount`: what the platform keeps of this charge, in cents. Ignored without one. */
   applicationFeeCents?: number;
+  /** What the Checkout page offers. Absent/empty = card only. */
+  paymentMethods?: readonly CheckoutPaymentMethod[];
   now?: number;
+}
+
+/**
+ * The ways a lead can pay the hold. `oxxo` (cash voucher) and `spei` (bank transfer to a
+ * CLABE Stripe assigns the lead, `customer_balance` in Stripe's terms) are asynchronous:
+ * the session completes with `payment_status = 'unpaid'` and the money is confirmed later
+ * by `checkout.session.async_payment_succeeded`.
+ */
+export const CHECKOUT_PAYMENT_METHODS = ['card', 'oxxo', 'spei'] as const;
+export type CheckoutPaymentMethod = (typeof CHECKOUT_PAYMENT_METHODS)[number];
+/** Days an OXXO voucher stays payable (Stripe: it expires at 23:59 Mexico City time of that day). */
+export const OXXO_VOUCHER_DAYS = 1;
+
+/** The form fields that select the payment methods on a Checkout Session. */
+export function paymentMethodFields(methods: readonly CheckoutPaymentMethod[] | undefined): Record<string, string | number> {
+  const list: CheckoutPaymentMethod[] = methods && methods.length > 0 ? [...new Set(methods)] : ['card'];
+  const fields: Record<string, string | number> = {};
+  list.forEach((m, i) => {
+    fields[`payment_method_types[${i}]`] = m === 'spei' ? 'customer_balance' : m;
+  });
+  if (list.includes('oxxo')) {
+    fields['payment_method_options[oxxo][expires_after_days]'] = OXXO_VOUCHER_DAYS;
+  }
+  if (list.includes('spei')) {
+    fields['payment_method_options[customer_balance][funding_type]'] = 'bank_transfer';
+    fields['payment_method_options[customer_balance][bank_transfer][type]'] = 'mx_bank_transfer';
+    // A bank transfer is reconciled against a Customer's CLABE, so the session must create one.
+    fields.customer_creation = 'always';
+  }
+  return fields;
 }
 
 export interface CheckoutSession {
@@ -127,7 +159,7 @@ async function stripePost(
   return fetch(`${STRIPE_API}${path}`, { method: 'POST', headers, body: encodeForm(fields) });
 }
 
-/** POST /v1/checkout/sessions — a hosted, card-only, single-payment page in Spanish. */
+/** POST /v1/checkout/sessions — a hosted, single-payment page in Spanish. */
 export async function createCheckoutSession(env: StripeEnv, input: CreateCheckoutSessionInput): Promise<CheckoutSession> {
   const fields: Record<string, string | number | undefined> = {
     mode: 'payment',
@@ -135,8 +167,7 @@ export async function createCheckoutSession(env: StripeEnv, input: CreateCheckou
     'line_items[0][price_data][currency]': input.currency.toLowerCase(),
     'line_items[0][price_data][unit_amount]': input.amountCents,
     'line_items[0][price_data][product_data][name]': input.productName,
-    // Card only for v1: OXXO takes up to 3 days to confirm and would outlive the hold.
-    'payment_method_types[0]': 'card',
+    ...paymentMethodFields(input.paymentMethods),
     locale: 'es-419',
     expires_at: clampCheckoutExpiry(input.expiresAt, input.now),
     success_url: input.successUrl,
@@ -183,6 +214,55 @@ export async function expireCheckoutSession(
   if (res.status === 400) return 'already_closed';
   const detail = await res.text();
   throw new Error(`[stripe] expireCheckoutSession failed ${res.status}: ${detail.slice(0, 500)}`);
+}
+
+async function stripeGet(env: StripeEnv, pathAndQuery: string, stripeAccount?: string): Promise<Response> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${env.secretKey}` };
+  if (stripeAccount) headers['Stripe-Account'] = stripeAccount;
+  return fetch(`${STRIPE_API}${pathAndQuery}`, { method: 'GET', headers });
+}
+
+/** A payment the lead started on the Checkout page that Stripe has not confirmed yet. */
+export type PendingCheckoutPayment =
+  | { kind: 'oxxo'; voucherExpiresAtMs: number }
+  | { kind: 'bank_transfer' };
+
+/**
+ * GET the session with its PaymentIntent: is there an OXXO voucher or a bank transfer waiting
+ * to be paid? null = nothing pending (session still open, expired, paid, or a card payment).
+ * Throws on a transport/auth error; the caller decides what a failed read means.
+ */
+export async function getPendingCheckoutPayment(
+  env: StripeEnv,
+  sessionId: string,
+  stripeAccount?: string | null,
+): Promise<PendingCheckoutPayment | null> {
+  const res = await stripeGet(
+    env,
+    `/checkout/sessions/${encodeURIComponent(sessionId)}?expand[]=payment_intent`,
+    stripeAccount ?? undefined,
+  );
+  if (!res.ok) {
+    const detail = await res.text();
+    throw new Error(`[stripe] getCheckoutSession failed ${res.status}: ${detail.slice(0, 500)}`);
+  }
+  const s = (await res.json()) as {
+    status?: string;
+    payment_status?: string;
+    payment_intent?: {
+      status?: string;
+      next_action?: { type?: string; oxxo_display_details?: { expires_after?: number } } | null;
+    } | string | null;
+  };
+  if (s.status !== 'complete' || s.payment_status !== 'unpaid') return null;
+  const pi = typeof s.payment_intent === 'object' ? s.payment_intent : null;
+  if (!pi || (pi.status !== 'requires_action' && pi.status !== 'processing')) return null;
+  const action = pi.next_action;
+  if (action?.type === 'oxxo_display_details' && typeof action.oxxo_display_details?.expires_after === 'number') {
+    return { kind: 'oxxo', voucherExpiresAtMs: action.oxxo_display_details.expires_after * 1000 };
+  }
+  if (action?.type === 'display_bank_transfer_instructions') return { kind: 'bank_transfer' };
+  return null;
 }
 
 /** The slice of a Stripe event the webhook handler reads. */

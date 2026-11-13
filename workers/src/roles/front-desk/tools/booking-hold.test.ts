@@ -15,7 +15,7 @@ import { createCheckoutSession, expireCheckoutSession, getStripeEnv } from '../.
 import { PAYMENT_PENDING_TAG, PAYMENT_REVIEW_TAG } from '../../../ghl/tags.js';
 import type { GhlClient } from '../../../ghl/client.js';
 import { parseFrontDeskConfig } from '../config.js';
-import { describeHoldForModel, earliestPayableStartMs, formatHoldAmount, holdDeadlineMs, openBookingHold, payableNoticeLabel, releaseBookingHold, workerBaseUrl } from './booking-hold.js';
+import { checkoutMethodsFor, describeHoldForModel, earliestPayableStartMs, paymentMethodsLabel, formatHoldAmount, holdDeadlineMs, openBookingHold, payableNoticeLabel, releaseBookingHold, workerBaseUrl } from './booking-hold.js';
 import { SHORT_CODE_ALPHABET } from '../../../payments/pay-link.js';
 
 const SHORT_LINK = new RegExp(`^https://thebotcrew-agents\\.floral-credit-be7e\\.workers\\.dev/p/[${SHORT_CODE_ALPHABET}]{10}$`);
@@ -339,5 +339,38 @@ describe('describeHoldForModel', () => {
     expect(describeHoldForModel({ ...base, status: 'paid_late' }, tz, tz)).toContain('revisando');
     expect(describeHoldForModel({ ...base, status: 'expired' }, tz, tz)).toContain('se liberó');
     expect(describeHoldForModel(null, tz, tz)).toBe('');
+  });
+});
+
+describe('payment methods (card / SPEI / OXXO)', () => {
+  const HOUR = 3600_000;
+
+  it('checkoutMethodsFor: OXXO only when the cita is ≥ 72 h away; never an empty list', () => {
+    expect(checkoutMethodsFor(['card', 'spei', 'oxxo'], NOW, NOW + 72 * HOUR)).toEqual(['card', 'spei', 'oxxo']);
+    expect(checkoutMethodsFor(['card', 'spei', 'oxxo'], NOW, NOW + 71 * HOUR)).toEqual(['card', 'spei']);
+    expect(checkoutMethodsFor(['oxxo'], NOW, NOW + 10 * HOUR)).toEqual(['card']);
+  });
+
+  it('paymentMethodsLabel reads as one Spanish list', () => {
+    expect(paymentMethodsLabel(['card'])).toBe('tarjeta');
+    expect(paymentMethodsLabel(['card', 'spei'])).toBe('tarjeta o transferencia SPEI');
+    expect(paymentMethodsLabel(['card', 'spei', 'oxxo'])).toBe('tarjeta, transferencia SPEI o efectivo en OXXO');
+  });
+
+  it('config: payment_methods parses (default card), an unknown method turns the feature off loudly', () => {
+    expect(config({ amount: 500 }).bookingPayment?.paymentMethods).toEqual(['card']);
+    expect(config({ amount: 500, payment_methods: ['card', 'spei', 'oxxo'] }).bookingPayment?.paymentMethods).toEqual(['card', 'spei', 'oxxo']);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(config({ amount: 500, payment_methods: ['paypal'] }).bookingPayment).toBeNull();
+    err.mockRestore();
+  });
+
+  it('openBookingHold passes the cita\'s methods to Stripe, logs them, and returns the label', async () => {
+    const cfg = config({ amount: 500, payment_methods: ['card', 'spei', 'oxxo'] });
+    // START is 71 h after NOW → no OXXO for this cita.
+    const res = await openBookingHold({ tenant, turn, config: cfg, ghl, ghlAppointmentId: 'appt1', serviceName: 'Consulta', startTime: START, frameTz: cfg.timezone, now: NOW });
+    expect(vi.mocked(createCheckoutSession).mock.calls[0]![1].paymentMethods).toEqual(['card', 'spei']);
+    expect('methodsLabel' in res && res.methodsLabel).toBe('tarjeta o transferencia SPEI');
+    expect(q.logBotEvent).toHaveBeenCalledWith('client1', 'conv1', 'hold_created', expect.objectContaining({ paymentMethods: ['card', 'spei'] }));
   });
 });

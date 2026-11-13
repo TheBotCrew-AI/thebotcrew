@@ -731,7 +731,9 @@ cualquier Chrome headless recibe SIGTERM a los ~2 s (ver cabecera de `render-bat
   switches to the `*_TEST_MODE` pair (test cards on prod, no real charge — delete the flag to go live).
   **`only_variants`** (2026-09-26, no migration — a key inside the jsonb) limits the charge to
   conversations pinned to those campaign variants (`scopeBookingPayment`, applied where the turn's
-  config is built); Heriberto charges only on `i01` (PLAN). **`policy_note`** swaps the platform's
+  config is built); Heriberto charges only on `i01` (PLAN). **`payment_methods`** (2026-11-13, jsonb key) adds SPEI and OXXO to the same link —
+async payments settled by `async_payment_succeeded`; OXXO only for citas ≥ 72 h out, and the expiry cron
+extends a hold whose voucher is still in flight (business-logic §5e). **`policy_note`** swaps the platform's
   up-front "pagada se reagenda, no se cancela" for the tenant's own line, said only next to the link.
   **Connect (0064):** a tenant paid directly sets `booking_payment.stripe_account` (its Standard connected
   account) → direct charges with `Stripe-Account`, optional `platform_fee`; its webhooks are signed by

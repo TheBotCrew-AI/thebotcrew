@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import type { RawTenantConfig } from '../../core/types.js';
 import { parsePrimeTime, primeTimeSchema } from './tools/prime-time.js';
+import { CHECKOUT_PAYMENT_METHODS } from '../../payments/stripe.js';
 
 export const serviceSchema = z.object({
   name: z.string(),
@@ -62,6 +63,9 @@ export const bookingPaymentSchema = z.object({
   /** Campaign variants whose conversations pay (e.g. ["i01"]); absent = every conversation.
    *  Applied per turn by `scopeBookingPayment` — a tenant can charge for one offer only. */
   onlyVariants: z.array(z.string().min(1)).min(1).optional(),
+  /** What the payment link accepts: `card`, `oxxo` (cash), `spei` (bank transfer). OXXO is left
+   *  off a cita too close to confirm in time (`checkoutMethodsFor`). Default card only. */
+  paymentMethods: z.array(z.enum(CHECKOUT_PAYMENT_METHODS)).min(1).default(['card']),
 });
 export type BookingPaymentConfig = z.infer<typeof bookingPaymentSchema>;
 
@@ -91,6 +95,7 @@ export function parseBookingPayment(raw: unknown): BookingPaymentConfig | null {
     platformFee: o.platform_fee ?? o.platformFee,
     policyNote: o.policy_note ?? o.policyNote,
     onlyVariants: o.only_variants ?? o.onlyVariants,
+    paymentMethods: o.payment_methods ?? o.paymentMethods,
   });
   if (!parsed.success) {
     console.error('[booking-payment] tenant_config.booking_payment invalid — feature off:', parsed.error.message);

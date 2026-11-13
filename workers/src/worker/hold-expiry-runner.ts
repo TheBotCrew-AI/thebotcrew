@@ -16,16 +16,23 @@
  *      the one window the two writers overlap, and it resolves as "a person
  *      reviews", never as a double state.
  *
+ * One exception before step 1: an OXXO voucher the lead already generated and Stripe has not
+ * confirmed yet. The cash may be paid already (Stripe confirms it up to a business day later),
+ * so the deadline moves to the voucher's expiry + that confirmation window, never past
+ * cita − deadline margin, and the hold goes back to `pending`. A pending bank transfer gets no
+ * extra time: SPEI confirms in minutes.
+ *
  * Nothing here runs a model. The lead's message is a fixed sentence.
  */
 
 import { resolveTenant } from '../core/tenant.js';
-import { claimExpiredHolds, finishHold, logAppointment, logBotEvent, reactivateConversation } from '../db/queries.js';
+import { claimExpiredHolds, finishHold, logAppointment, logBotEvent, moveHold, reactivateConversation } from '../db/queries.js';
 import type { ClaimedHold } from '../db/types.js';
 import { GhlClient } from '../ghl/client.js';
 import { CANCELLED_APPOINTMENT_TAG, HOLD_EXPIRED_TAG, PAYMENT_PENDING_TAG } from '../ghl/tags.js';
 import { buildHoldExpiredMessage } from '../payments/hold-messages.js';
-import { expireCheckoutSession, getStripeEnv } from '../payments/stripe.js';
+import { expireCheckoutSession, getPendingCheckoutPayment, getStripeEnv, type PendingCheckoutPayment } from '../payments/stripe.js';
+import { parseBookingPayment } from '../roles/front-desk/config.js';
 import { citaLabel } from './stripe-webhook-handler.js';
 import { sendSystemMessage } from './system-message.js';
 
@@ -34,11 +41,35 @@ export interface HoldExpiryResult {
   expired: number;
   retried: number;
   raced: number;
+  extended: number;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+/** How long after an OXXO voucher expires Stripe may still confirm a payment made on it. */
+export const OXXO_CONFIRMATION_GRACE_MS = 24 * HOUR_MS;
+/** An extension shorter than this is not worth a round-trip: release now. */
+const MIN_EXTENSION_MS = 10 * 60 * 1000;
+
+/**
+ * The new deadline for a hold whose lead has an OXXO voucher in flight, or null to release
+ * now: voucher expiry + confirmation grace, capped at cita − margin.
+ */
+export function extendedDueMs(
+  pending: PendingCheckoutPayment | null,
+  appointmentStartMs: number,
+  deadlineMarginHours: number,
+  now: number,
+): number | null {
+  if (!pending || pending.kind !== 'oxxo') return null;
+  const wanted = pending.voucherExpiresAtMs + OXXO_CONFIRMATION_GRACE_MS;
+  const cap = appointmentStartMs - deadlineMarginHours * HOUR_MS;
+  const due = Math.min(wanted, cap);
+  return due - now >= MIN_EXTENSION_MS ? due : null;
 }
 
 export async function runExpiredHolds(limit = 20): Promise<HoldExpiryResult> {
   const holds = await claimExpiredHolds(limit);
-  const result: HoldExpiryResult = { claimed: holds.length, expired: 0, retried: 0, raced: 0 };
+  const result: HoldExpiryResult = { claimed: holds.length, expired: 0, retried: 0, raced: 0, extended: 0 };
   if (holds.length === 0) return result;
   console.log(`[hold-expiry] releasing ${holds.length} overdue hold(s)`);
 
@@ -56,7 +87,7 @@ export async function runExpiredHolds(limit = 20): Promise<HoldExpiryResult> {
   return result;
 }
 
-async function expireOne(hold: ClaimedHold): Promise<'expired' | 'retried' | 'raced'> {
+async function expireOne(hold: ClaimedHold): Promise<'expired' | 'retried' | 'raced' | 'extended'> {
   const tenant = hold.ghlLocationId ? await resolveTenant(hold.ghlLocationId) : null;
   if (!tenant) {
     // Inactive tenant: nothing to cancel on their behalf, but the hold must not stay open.
@@ -64,6 +95,7 @@ async function expireOne(hold: ClaimedHold): Promise<'expired' | 'retried' | 'ra
     await finishHold(hold.id, 'expired');
     return 'expired';
   }
+  if (await extendForPendingOxxo(hold, tenant.config?.bookingPayment)) return 'extended';
   const ghl = new GhlClient(tenant.tenantId);
 
   try {
@@ -141,4 +173,28 @@ async function expireOne(hold: ClaimedHold): Promise<'expired' | 'retried' | 'ra
     });
   }
   return 'expired';
+}
+
+/**
+ * true = the hold was given more time (back to `pending` with a later due_at). Any failure to
+ * read Stripe falls through to the normal release: an unreadable session is not a payment.
+ */
+async function extendForPendingOxxo(hold: ClaimedHold, rawBookingPayment: unknown): Promise<boolean> {
+  const env = getStripeEnv();
+  if (!env || !hold.stripeSessionId || !hold.appointmentDatetime) return false;
+  let pending: PendingCheckoutPayment | null;
+  try {
+    pending = await getPendingCheckoutPayment(env, hold.stripeSessionId, hold.stripeAccount);
+  } catch (err) {
+    console.error(`[hold-expiry] could not read session hold=${hold.id}, releasing:`, err instanceof Error ? err.message : String(err));
+    return false;
+  }
+  const margin = parseBookingPayment(rawBookingPayment)?.deadlineMarginHours ?? 2;
+  const dueMs = extendedDueMs(pending, Date.parse(hold.appointmentDatetime), margin, Date.now());
+  if (dueMs == null) return false;
+  const dueAt = new Date(dueMs).toISOString();
+  await moveHold(hold.ghlAppointmentId, hold.appointmentDatetime, dueAt);
+  await finishHold(hold.id, 'pending');
+  console.log(`[hold-expiry] hold=${hold.id} has an OXXO voucher in flight — deadline moved to ${dueAt}`);
+  return true;
 }

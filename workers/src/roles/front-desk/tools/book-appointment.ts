@@ -423,9 +423,11 @@ export const bookAppointmentTool = createTool({
         paymentUrl: hold.paymentUrl,
         paymentAmount: hold.amountLabel,
         paymentDueLabel: hold.dueLabel,
+        paymentMethods: hold.methodsLabel,
         message:
           `Cita APARTADA (todavía NO confirmada): ${serviceName} el ${label}. Se confirma cuando el lead pague ${hold.amountLabel} ` +
           `antes del ${hold.dueLabel}. Tu mensaje lleva el día y la hora, el monto, el plazo y la liga de pago; di que el lugar queda apartado, ` +
+          (hold.methodsLabel !== 'tarjeta' ? `y junto al plazo, en media línea, que la liga acepta ${hold.methodsLabel}. ` : '') +
           'no que la cita está confirmada. La liga va sola al final de tu mensaje, en su propio renglón, sin cambiarle ni agregarle nada. ' +
           `La liga de pago es la que sigue y nada más:\n${hold.paymentUrl}`,
       };

@@ -24,7 +24,13 @@ import type { TenantContext, TurnContext } from '../../../core/types.js';
 import type { GhlClient } from '../../../ghl/client.js';
 import { PAYMENT_PENDING_TAG, PAYMENT_REVIEW_TAG } from '../../../ghl/tags.js';
 import { createBookingHold, finishHold, getBookingHold, logBotEvent } from '../../../db/queries.js';
-import { CHECKOUT_MIN_EXPIRY_MS, createCheckoutSession, expireCheckoutSession, getStripeEnv } from '../../../payments/stripe.js';
+import {
+  CHECKOUT_MIN_EXPIRY_MS,
+  createCheckoutSession,
+  expireCheckoutSession,
+  getStripeEnv,
+  type CheckoutPaymentMethod,
+} from '../../../payments/stripe.js';
 import { newShortCode, payLinkUrl, paymentLinkFor, workerBaseUrl } from '../../../payments/pay-link.js';
 import { holdReminderAt } from '../../../payments/hold-reminder.js';
 import { slotLabel } from './slot-label.js';
@@ -69,12 +75,45 @@ export function payableNoticeLabel(payment: Pick<BookingPaymentConfig, 'deadline
   return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} h`;
 }
 
+/**
+ * OXXO is offered only when the cita is at least this far away: the voucher is payable until
+ * the end of the next day and Stripe confirms the cash up to a business day later, so a closer
+ * cita would be released while the lead's payment is still on its way.
+ */
+export const OXXO_MIN_LEAD_MS = 72 * HOUR_MS;
+
+/** The methods this cita's link accepts: the tenant's list, without OXXO when the cita is too close. */
+export function checkoutMethodsFor(
+  methods: readonly CheckoutPaymentMethod[],
+  now: number,
+  appointmentStartMs: number,
+): CheckoutPaymentMethod[] {
+  const list = methods.length > 0 ? [...methods] : (['card'] as CheckoutPaymentMethod[]);
+  const usable = appointmentStartMs - now >= OXXO_MIN_LEAD_MS ? list : list.filter((m) => m !== 'oxxo');
+  return usable.length > 0 ? usable : ['card'];
+}
+
+const METHOD_LABELS: Record<CheckoutPaymentMethod, string> = {
+  card: 'tarjeta',
+  spei: 'transferencia SPEI',
+  oxxo: 'efectivo en OXXO',
+};
+
+/** "tarjeta, transferencia SPEI o efectivo en OXXO" — how the lead may pay, as the model says it. */
+export function paymentMethodsLabel(methods: readonly CheckoutPaymentMethod[]): string {
+  const labels = methods.map((m) => METHOD_LABELS[m]);
+  if (labels.length <= 1) return labels[0] ?? METHOD_LABELS.card;
+  return `${labels.slice(0, -1).join(', ')} o ${labels[labels.length - 1]}`;
+}
+
 export interface HoldOpened {
   /** The SHORT link the lead pays at — never Stripe's URL. */
   paymentUrl: string;
   dueAt: string;
   amountLabel: string;
   dueLabel: string;
+  /** How this link can be paid ("tarjeta o transferencia SPEI"). */
+  methodsLabel: string;
 }
 
 /**
@@ -105,9 +144,11 @@ export async function openBookingHold(args: {
   if (!amountCents) return { error: 'no_amount' };
 
   const now = args.now ?? Date.now();
-  const deadlineMs = holdDeadlineMs(now, Date.parse(args.startTime), payment);
+  const startMs = Date.parse(args.startTime);
+  const deadlineMs = holdDeadlineMs(now, startMs, payment);
   if (deadlineMs == null) return { error: 'too_soon_to_pay' };
   const dueAt = new Date(deadlineMs);
+  const methods = checkoutMethodsFor(payment.paymentMethods, now, startMs);
   const base = workerBaseUrl();
   const shortCode = newShortCode();
   // The one reminder (0065), decided now from this deadline, in the clock the lead reads.
@@ -137,6 +178,7 @@ export async function openBookingHold(args: {
       // the Checkout page are theirs; the platform's cut rides along as the application fee.
       stripeAccount: payment.stripeAccount,
       applicationFeeCents: payment.platformFee ? Math.round(payment.platformFee * 100) : undefined,
+      paymentMethods: methods,
       idempotencyKey: `hold:${args.ghlAppointmentId}`,
       successUrl: `${base}/pay/ok`,
       cancelUrl: `${base}/pay/cancel`,
@@ -198,6 +240,7 @@ export async function openBookingHold(args: {
     stripeAccount: payment.stripeAccount ?? null,
     amountCents,
     currency: payment.currency,
+    paymentMethods: methods,
     dueAt: dueAt.toISOString(),
     remindAt: remindMs == null ? null : new Date(remindMs).toISOString(),
   });
@@ -207,6 +250,7 @@ export async function openBookingHold(args: {
     dueAt: dueAt.toISOString(),
     amountLabel: formatHoldAmount(amountCents, payment.currency),
     dueLabel: slotLabel(dueAt.toISOString(), args.frameTz, config.timezone),
+    methodsLabel: paymentMethodsLabel(methods),
   };
 }
 

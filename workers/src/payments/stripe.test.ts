@@ -5,7 +5,9 @@ import {
   clampCheckoutExpiry,
   createCheckoutSession,
   expireCheckoutSession,
+  getPendingCheckoutPayment,
   getStripeEnv,
+  paymentMethodFields,
   signStripePayload,
   verifyStripeEvent,
 } from './stripe.js';
@@ -210,5 +212,73 @@ describe('verifyStripeEvent', () => {
     const junk = '{"hello":1}';
     const header = await signStripePayload('whsec_test', junk, ts);
     expect(await verifyStripeEvent(junk, header, 'whsec_test', ts)).toBeNull();
+  });
+});
+
+describe('paymentMethodFields', () => {
+  it('default is card only, with no extra options', () => {
+    expect(paymentMethodFields(undefined)).toEqual({ 'payment_method_types[0]': 'card' });
+  });
+
+  it('SPEI = customer_balance via mx_bank_transfer, with a Customer; OXXO carries the voucher days', () => {
+    expect(paymentMethodFields(['card', 'spei', 'oxxo'])).toEqual({
+      'payment_method_types[0]': 'card',
+      'payment_method_types[1]': 'customer_balance',
+      'payment_method_types[2]': 'oxxo',
+      'payment_method_options[oxxo][expires_after_days]': 1,
+      'payment_method_options[customer_balance][funding_type]': 'bank_transfer',
+      'payment_method_options[customer_balance][bank_transfer][type]': 'mx_bank_transfer',
+      customer_creation: 'always',
+    });
+  });
+
+  it('createCheckoutSession sends them', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 'cs_1', url: 'https://u', expires_at: 1 }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      await createCheckoutSession(env, {
+        amountCents: 50000, currency: 'mxn', productName: 'x', expiresAt: new Date(NOW + 3600_000), metadata: {},
+        idempotencyKey: 'k', successUrl: 'https://s', cancelUrl: 'https://c', now: NOW, paymentMethods: ['card', 'spei'],
+      });
+      const body = new URLSearchParams(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body));
+      expect(body.get('payment_method_types[1]')).toBe('customer_balance');
+      expect(body.get('customer_creation')).toBe('always');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('getPendingCheckoutPayment', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => vi.stubGlobal('fetch', fetchMock));
+  afterEach(() => vi.unstubAllGlobals());
+  const reply = (body: unknown) => fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
+
+  it('an OXXO voucher waiting to be paid → its expiry; GETs with the PaymentIntent expanded on the connected account', async () => {
+    reply({ status: 'complete', payment_status: 'unpaid', payment_intent: { status: 'requires_action', next_action: { type: 'oxxo_display_details', oxxo_display_details: { expires_after: 1_800_000_000 } } } });
+    expect(await getPendingCheckoutPayment(env, 'cs_1', 'acct_X')).toEqual({ kind: 'oxxo', voucherExpiresAtMs: 1_800_000_000_000 });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.stripe.com/v1/checkout/sessions/cs_1?expand[]=payment_intent');
+    expect((init.headers as Record<string, string>)['Stripe-Account']).toBe('acct_X');
+  });
+
+  it('a bank transfer waiting → bank_transfer', async () => {
+    reply({ status: 'complete', payment_status: 'unpaid', payment_intent: { status: 'requires_action', next_action: { type: 'display_bank_transfer_instructions' } } });
+    expect(await getPendingCheckoutPayment(env, 'cs_1')).toEqual({ kind: 'bank_transfer' });
+  });
+
+  it('open, paid or expired sessions → null', async () => {
+    reply({ status: 'open', payment_status: 'unpaid', payment_intent: null });
+    expect(await getPendingCheckoutPayment(env, 'cs_1')).toBeNull();
+    reply({ status: 'complete', payment_status: 'paid', payment_intent: { status: 'succeeded' } });
+    expect(await getPendingCheckoutPayment(env, 'cs_1')).toBeNull();
+    reply({ status: 'expired', payment_status: 'unpaid' });
+    expect(await getPendingCheckoutPayment(env, 'cs_1')).toBeNull();
+  });
+
+  it('a Stripe error throws', async () => {
+    fetchMock.mockResolvedValue(new Response('nope', { status: 500 }));
+    await expect(getPendingCheckoutPayment(env, 'cs_1')).rejects.toThrow(/500/);
   });
 });

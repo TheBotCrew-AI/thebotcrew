@@ -83,6 +83,7 @@ vi.mock('../tools/booking-hold.js', async (importOriginal) => ({
     dueAt: '2026-09-24T18:00:00.000Z',
     amountLabel: '$500 MXN',
     dueLabel: DUE_LABEL,
+    methodsLabel: 'tarjeta',
   }),
 }));
 
