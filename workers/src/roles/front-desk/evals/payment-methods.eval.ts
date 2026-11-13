@@ -9,6 +9,8 @@
  *
  * MEDIDO 2026-11-13 (gpt-6-luna, high): verde 3/3 · rojo 0/3 (sin la línea, "déjame confirmar
  * con el equipo si aceptan transferencia u Oxxo").
+ * Tarjeta + OXXO y "¿puedo pagar por transferencia?": sin la frase "si pide otra forma…" 0/3
+ * (nombra la liga y aun así lo consulta con el equipo); con ella 5/5. Rojo 0/3.
  *
  * Live-only (necesita API key), excluido del gate de CI.
  */
@@ -36,7 +38,7 @@ import { evalApiKey, evalModel, evalProvider } from './eval-model.js';
 
 const RED = process.env.PM_RED === '1';
 
-const tenant: TenantContext = {
+const tenantWith = (methods: string[]): TenantContext => ({
   ...demoTenant,
   config: {
     ...demoTenant.config,
@@ -45,10 +47,10 @@ const tenant: TenantContext = {
     bookingPayment: {
       amount: 500,
       deposit_note: 'se descuenta del costo de tu consulta',
-      ...(RED ? {} : { payment_methods: ['card', 'spei', 'oxxo'] }),
+      ...(RED ? {} : { payment_methods: methods }),
     },
   },
-};
+});
 
 const turn: TurnContext = {
   ghlConversationId: 'conv_eval_pm',
@@ -58,7 +60,8 @@ const turn: TurnContext = {
 };
 
 type Msg = { role: 'user'; content: string } | { role: 'assistant'; content: string };
-const generate = async (messages: Msg[]) => {
+const generate = async (messages: Msg[], methods: string[] = ['card', 'spei', 'oxxo']) => {
+  const tenant = tenantWith(methods);
   const res = await buildFrontDeskAgent().generate(messages, {
     requestContext: buildAgentRequestContext({ tenant, turn, provider: evalProvider, model: evalModel, llmApiKey: evalApiKey }),
   });
@@ -91,6 +94,24 @@ describe.skipIf(!evalApiKey)(`apartado con pago — métodos de pago (${RED ? 's
     expect(text, text).not.toMatch(/clabe\s*:?\s*\d|\d{16,18}/);
     // Without the methods line the model echoes both words while escalating ("déjame confirmar
     // con el equipo si aceptan transferencia u Oxxo") — the answer has to be a yes, not a flag.
+    expect(text, text).not.toMatch(/con el equipo|te aviso/);
+    const tools = (res.toolCalls ?? []).map((c: { payload: { toolName: string } }) => c.payload.toolName);
+    expect(tools, text).not.toContain('flagPendingInfo');
+  }, 120_000);
+
+  it('tarjeta + OXXO, "¿puedo pagar por transferencia?" → tarjeta u OXXO; sin CLABE, sin escalar', async () => {
+    const res = await generate(
+      [
+        { role: 'user', content: 'Hola, quiero una consulta general' },
+        { role: 'assistant', content: 'Claro 😊 La cita se aparta con $500 MXN, que se descuentan del costo de tu consulta. ¿Qué día te acomoda?' },
+        { role: 'user', content: '¿Puedo pagar por transferencia?' },
+      ],
+      ['card', 'oxxo'],
+    );
+    const text = res.text.toLowerCase();
+    expect(text, text).toMatch(/oxxo/);
+    expect(text, text).toMatch(/tarjeta/);
+    expect(text, text).not.toMatch(/clabe|\d{16,18}/);
     expect(text, text).not.toMatch(/con el equipo|te aviso/);
     const tools = (res.toolCalls ?? []).map((c: { payload: { toolName: string } }) => c.payload.toolName);
     expect(tools, text).not.toContain('flagPendingInfo');

@@ -481,7 +481,7 @@ No tenemos número de WhatsApp del lead en el sistema (típico de leads de Faceb
       : '- Si pregunta antes de pagar si podría cancelar después, contesta con la verdad y en positivo: pagada se reagenda, no se cancela.';
     const methods = config.bookingPayment.paymentMethods;
     const howToPay = methods.some((m) => m !== 'card')
-      ? `\n- La liga de pago acepta ${paymentMethodsLabel(methods.filter((m) => m !== 'oxxo'))}${methods.includes('oxxo') ? ', y efectivo en OXXO cuando la cita es en 3 días o más' : ''}. Si pregunta cómo puede pagar, díselo así, en una línea. No des número de cuenta ni CLABE: la liga se los da al elegir transferencia.`
+      ? `\n- La liga de pago acepta ${paymentMethodsLabel(methods.filter((m) => m !== 'oxxo'))}${methods.includes('oxxo') ? ', y efectivo en OXXO cuando la cita es en 3 días o más' : ''}. Si pregunta cómo puede pagar, díselo así, en una línea.${methods.includes('spei') ? ' No des número de cuenta ni CLABE: la liga se los da al elegir transferencia.' : ' Si pide otra forma (transferencia, depósito, pagar en el consultorio), dile en positivo que el apartado se paga por la liga con esas opciones; es un dato que ya tienes, no lo consultes con el equipo.'}`
       : '';
     paidHoldSection = `\n\n# Apartado con pago — manda sobre la secuencia de agendar
 En este negocio una cita se CONFIRMA solo cuando la persona paga el apartado de ${amount}${note ? ` (${note})` : ''}, y una cita ya pagada se puede MOVER de horario pero no se cancela. bookAppointment ya no confirma: APARTA el lugar y te devuelve una liga de pago y una fecha límite.
