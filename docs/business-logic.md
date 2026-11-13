@@ -1375,6 +1375,12 @@ gives a variant its own line; `scopeBookingPayment` swaps it in for conversation
 variant, and a variant without an entry keeps `deposit_note`. A wrong line here is money promised
 by the bot, which is why it is config read by code and not a sentence in the variant's text
 asking the model to ignore another sentence. Golden cases: `evals/heriberto-buenfin.eval.ts`.
+The template's "Ahora no" button (2026-11-12) gets one fixed line from Leo and `standby` — no
+questions, no pitch (houseRules `# "Ahora no" a la promoción de Buen Fin`). The template is sent by a
+GHL workflow, which the outbound webhook skips, so the bot never sees the promo itself: the rule keys
+on the button text alone. No "unless it answers your last question" exception: the model reads no
+timestamps, and with it the button was taken as the answer to a week-old question (1/3). Golden
+cases: `evals/heriberto-buenfin-ahora-no.eval.ts`. Both go away with the promotion.
 
 **When the policy is said (`policy_note`, 2026-09-26).** By default the first slot offer carries
 "se confirma con el pago de $X, y pagada se reagenda pero ya no se cancela" (no surprises, Leo
