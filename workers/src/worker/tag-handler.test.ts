@@ -4,11 +4,13 @@ import type { TenantContext } from '../core/types.js';
 vi.mock('../core/tenant.js');
 vi.mock('../db/queries.js');
 vi.mock('../ghl/webhook.js');
+vi.mock('./staff-pay-link.js', () => ({ handleStaffPayLink: vi.fn() }));
 
 import { resolveTenant } from '../core/tenant.js';
 import * as q from '../db/queries.js';
 import { parseContactTagWebhook } from '../ghl/webhook.js';
-import { BOT_OFF_TAG, MARKETING_OPT_OUT_TAG, NO_PROMOS_TAG, OPTED_OUT_TAG } from '../ghl/tags.js';
+import { BOT_OFF_TAG, GENERATE_PAY_LINK_TAG, MARKETING_OPT_OUT_TAG, NO_PROMOS_TAG, OPTED_OUT_TAG } from '../ghl/tags.js';
+import { handleStaffPayLink } from './staff-pay-link.js';
 import { handleTagWebhook } from './tag-handler.js';
 
 const tenant = { tenantId: 't1', clientId: 'client1', ghlLocationId: 'loc1' } as unknown as TenantContext;
@@ -26,6 +28,28 @@ beforeEach(() => {
 });
 
 describe('handleTagWebhook', () => {
+  it('generar-liga present → the staff pay link runs for that contact; absent → it never runs', async () => {
+    vi.mocked(handleStaffPayLink).mockResolvedValue('sent');
+    vi.mocked(parseContactTagWebhook).mockReturnValue({ locationId: 'loc1', contactId: 'c1', tags: [GENERATE_PAY_LINK_TAG] });
+    const res = await handleTagWebhook({} as never);
+    expect(handleStaffPayLink).toHaveBeenCalledWith(tenant, 'c1');
+    expect(res.body).toMatchObject({ ok: true, payLink: 'sent' });
+
+    vi.mocked(handleStaffPayLink).mockClear();
+    vi.mocked(parseContactTagWebhook).mockReturnValue({ locationId: 'loc1', contactId: 'c1', tags: ['pago-pendiente'] });
+    await handleTagWebhook({} as never);
+    expect(handleStaffPayLink).not.toHaveBeenCalled();
+  });
+
+  it('a pay-link crash never fails the webhook (the switches already applied)', async () => {
+    vi.mocked(handleStaffPayLink).mockRejectedValue(new Error('boom'));
+    vi.mocked(parseContactTagWebhook).mockReturnValue({ locationId: 'loc1', contactId: 'c1', tags: [GENERATE_PAY_LINK_TAG] });
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await handleTagWebhook({} as never);
+    expect(res.status).toBe(200);
+    spy.mockRestore();
+  });
+
   it('not a contact tag update → ignored, tenant never resolved', async () => {
     vi.mocked(parseContactTagWebhook).mockReturnValue(null);
     const res = await handleTagWebhook({} as never);

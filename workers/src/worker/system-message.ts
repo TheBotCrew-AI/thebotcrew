@@ -31,18 +31,22 @@ export async function sendSystemMessage(args: {
   contactPhone: string | null;
   text: string;
   tag: string;
+  /** A person on the team asked for this message (e.g. `generar-liga`): their own pause must not stop it. */
+  requestedByStaff?: boolean;
 }): Promise<SystemSendResult> {
   const { tenant } = args;
-  try {
-    if (await isBotSuppressed(args.ghlConversationId)) {
-      console.log(`[${args.tag}] suppressed (human active / handed off) conv=${args.ghlConversationId}`);
-      return 'suppressed';
+  if (!args.requestedByStaff) {
+    try {
+      if (await isBotSuppressed(args.ghlConversationId)) {
+        console.log(`[${args.tag}] suppressed (human active / handed off) conv=${args.ghlConversationId}`);
+        return 'suppressed';
+      }
+    } catch (err) {
+      // Failing toward silence would hide a paid confirmation from the lead; toward noise it
+      // costs one message on a thread a person is working. The check is cheap and rarely
+      // errors — proceed, but say so.
+      console.error(`[${args.tag}] isBotSuppressed failed, sending anyway:`, err instanceof Error ? err.message : String(err));
     }
-  } catch (err) {
-    // Failing toward silence would hide a paid confirmation from the lead; toward noise it
-    // costs one message on a thread a person is working. The check is cheap and rarely
-    // errors — proceed, but say so.
-    console.error(`[${args.tag}] isBotSuppressed failed, sending anyway:`, err instanceof Error ? err.message : String(err));
   }
 
   let outboundMessageId: string | null = null;

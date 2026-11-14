@@ -43,3 +43,27 @@ export function buildHoldReminderMessage(citaLabel: string, deadlineLabel: strin
     paymentUrl
   );
 }
+
+/**
+ * The link a person on the team asked for (tag `generar-liga`): the cita they booked by hand,
+ * the amount, how it can be paid, the deadline, the tenant's policy line when it has one, and
+ * the link last on its own line.
+ */
+export function buildHoldLinkMessage(args: {
+  citaLabel: string;
+  businessName: string;
+  amountLabel: string;
+  methodsLabel: string;
+  deadlineLabel: string;
+  policyNote?: string;
+  paymentUrl: string;
+}): string {
+  const methods = args.methodsLabel === 'tarjeta' ? '' : ` con ${args.methodsLabel}`;
+  const policy = args.policyNote?.trim() ? ` ${args.policyNote.trim()}` : '';
+  return (
+    `Hola 😊 Tu cita con ${args.businessName} para el ${sentence(args.citaLabel)} ` +
+    `Para dejarla confirmada se aparta con ${args.amountLabel}, que puedes pagar${methods} hasta el ${sentence(args.deadlineLabel)}` +
+    `${policy} Aquí tienes la liga de pago:\n` +
+    args.paymentUrl
+  );
+}

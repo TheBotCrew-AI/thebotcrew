@@ -39,6 +39,13 @@ describe('sendSystemMessage', () => {
     expect(q.markDelivered).toHaveBeenCalledWith('m1');
   });
 
+  it('requestedByStaff: the team asked for it, so their own pause does not hold it back', async () => {
+    vi.mocked(q.isBotSuppressed).mockResolvedValue(true);
+    expect(await sendSystemMessage({ ...args, requestedByStaff: true })).toBe('sent');
+    expect(q.isBotSuppressed).not.toHaveBeenCalled();
+    expect(ghl.sendMessage).toHaveBeenCalled();
+  });
+
   it('human active / handed off → suppressed, nothing logged or sent', async () => {
     vi.mocked(q.isBotSuppressed).mockResolvedValue(true);
     expect(await sendSystemMessage(args)).toBe('suppressed');

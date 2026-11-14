@@ -992,6 +992,25 @@ export async function getLatestConversationByContact(
   return row ? { id: row.id, ghlConversationId: row.ghl_conversation_id } : null;
 }
 
+/** The contact's most recent conversation with what a send needs: its channel and phone. */
+export async function getContactSendTarget(
+  clientId: string,
+  ghlContactId: string,
+): Promise<{ ghlConversationId: string; channel: string | null; contactPhone: string | null } | null> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('conversations')
+    .select('ghl_conversation_id, channel, contact_phone')
+    .eq('client_id', clientId)
+    .eq('ghl_contact_id', ghlContactId)
+    .order('last_message_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  fail('getContactSendTarget', error);
+  const row = data as { ghl_conversation_id: string; channel: string | null; contact_phone: string | null } | null;
+  return row ? { ghlConversationId: row.ghl_conversation_id, channel: row.channel, contactPhone: row.contact_phone } : null;
+}
+
 /** Record a value event (lead_qualified, out_of_hours_handled, …). Returns event uuid. */
 export async function logEvent(params: LogEventParams): Promise<{ eventId: string }> {
   const supabase = getSupabase();

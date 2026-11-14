@@ -54,6 +54,7 @@ beforeEach(() => {
   vi.mocked(q.createBookingHold).mockResolvedValue('hold-1');
   vi.mocked(q.logBotEvent).mockResolvedValue(undefined);
   vi.mocked(q.finishHold).mockResolvedValue(true);
+  vi.mocked(q.getBookingHold).mockResolvedValue(null);
   ghl.addContactTags.mockResolvedValue(undefined);
   ghl.removeContactTags.mockResolvedValue(undefined);
 });
@@ -159,6 +160,15 @@ describe('openBookingHold', () => {
     expect(expireCheckoutSession).toHaveBeenCalledWith(env, 'cs_1', undefined);
     expect(ghl.addContactTags).not.toHaveBeenCalled();
     expect(q.logBotEvent).toHaveBeenCalledWith('client1', 'conv1', 'payment_error', expect.objectContaining({ stage: 'create_hold_row', stripeSessionId: 'cs_1' }));
+    spy.mockRestore();
+  });
+
+  it('the hold row fails because another run already stored this same session → its link is left live', async () => {
+    vi.mocked(q.createBookingHold).mockRejectedValue(new Error('duplicate key value violates unique constraint "booking_holds_ghl_appointment_id_key"'));
+    vi.mocked(q.getBookingHold).mockResolvedValue({ stripeSessionId: 'cs_1', status: 'pending' } as never);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await open()).toEqual({ error: 'hold_exists' });
+    expect(expireCheckoutSession).not.toHaveBeenCalled();
     spy.mockRestore();
   });
 

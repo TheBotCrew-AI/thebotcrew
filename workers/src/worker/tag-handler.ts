@@ -35,6 +35,9 @@
  * bot has no part in, so all this does is stamp the date on their conversations
  * for the record. Write-once in SQL; absence is ignored.
  *
+ * `generar-liga` (global) — the team asks for the payment link of this contact's next cita;
+ * see worker/staff-pay-link.ts. It removes itself before doing anything else.
+ *
  * None of the four loops on the bot's own writes: every RPC no-ops when the
  * conversation is already in the target state, and GHL fires this webhook for
  * bot-written tags too.
@@ -49,9 +52,10 @@ import {
   setMarketingOptOutByContact,
   setNoPromosByContact,
 } from '../db/queries.js';
-import { BOT_OFF_TAG, MARKETING_OPT_OUT_TAG, NO_PROMOS_TAG, OPTED_OUT_TAG } from '../ghl/tags.js';
+import { BOT_OFF_TAG, GENERATE_PAY_LINK_TAG, MARKETING_OPT_OUT_TAG, NO_PROMOS_TAG, OPTED_OUT_TAG } from '../ghl/tags.js';
 import type { GhlContactTagWebhook } from '../ghl/types.js';
 import { parseContactTagWebhook } from '../ghl/webhook.js';
+import { handleStaffPayLink, type StaffPayLinkOutcome } from './staff-pay-link.js';
 import type { WebhookResult } from './webhook-handler.js';
 
 export async function handleTagWebhook(
@@ -163,5 +167,16 @@ export async function handleTagWebhook(
     }
   }
 
-  return { status: 200, body: { ok: true, botOff, affected, awaitingAffected, optOutCleared, marketingOptOut, noPromosAffected } };
+  // `generar-liga` — the team asks for a payment link for this contact's cita. Last, and
+  // non-fatal like the rest: the switches above already applied.
+  let payLink: StaffPayLinkOutcome | undefined;
+  if (parsed.tags.includes(GENERATE_PAY_LINK_TAG)) {
+    try {
+      payLink = await handleStaffPayLink(tenant, parsed.contactId);
+    } catch (e) {
+      console.error('[tags] staff pay link failed:', e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  return { status: 200, body: { ok: true, botOff, affected, awaitingAffected, optOutCleared, marketingOptOut, noPromosAffected, ...(payLink ? { payLink } : {}) } };
 }

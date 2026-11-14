@@ -162,3 +162,10 @@ export const PAYMENT_PENDING_TAG = 'pago-pendiente';
 export const PAID_APPOINTMENT_TAG = 'cita-pagada';
 export const HOLD_EXPIRED_TAG = 'apartado-vencido';
 export const PAYMENT_REVIEW_TAG = 'pago-revisar';
+
+/**
+ * Staff → "send this lead the payment link for their cita". The team adds it to a contact in
+ * GHL; the tag webhook opens a hold for the contact's next cita, sends the link, leaves a note
+ * and removes the tag (`worker/staff-pay-link.ts`). Never written by the bot.
+ */
+export const GENERATE_PAY_LINK_TAG = 'generar-liga';

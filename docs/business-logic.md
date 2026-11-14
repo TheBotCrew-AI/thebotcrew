@@ -1528,6 +1528,20 @@ is payable until the end of the next day and Stripe confirms the cash up to a bu
 The tool result and the prompt name the methods ("tarjeta, transferencia SPEI o efectivo en
 OXXO"); the bot never gives a CLABE — the Checkout page does. Eval: `evals/payment-methods.eval.ts`.
 
+**A link for a cita the team booked (`generar-liga`, 2026-11-14, no migration).** Staff book in
+GHL, then add the tag `generar-liga` to the contact. The tag webhook (`worker/staff-pay-link.ts`)
+removes the tag FIRST (opening the hold adds `pago-pendiente`, which fires the webhook again),
+picks the contact's soonest upcoming, not-cancelled cita on a calendar mapped in `calendars`
+(the service → the amount), and runs the bot's own `openBookingHold`: same deadline, methods,
+reminder, confirmation on payment and release on expiry — an unpaid staff cita is cancelled like
+a bot one (Leo's call). The lead gets one fixed message (`buildHoldLinkMessage`, with the
+tenant's `policy_note`) sent past the human pause (`requestedByStaff`: the team asked for it),
+and the contact ALWAYS gets a GHL note with the link or the reason there is none (no cita, no
+conversation with the bot, payments off, too soon, already paid) — the team's copy when WhatsApp's
+24-hour window refuses the send. A cita that already has a pending hold gets the same link again.
+`only_variants` does not apply here. A second delivery of the same webhook racing the first ends
+`hold_exists` in `openBookingHold` (the other run stored the same session) and leaves that link live.
+
 Stripe Connect landed in 0064, the reminder in 0065 (above).
 
 Evals: `evals/booking-hold.eval.ts` (the link verbatim and ending where the code ends, no

@@ -215,6 +215,10 @@ export async function openBookingHold(args: {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error('[booking-hold] createBookingHold failed:', msg);
+    // Two runs for the same cita get the same session (idempotency key): when the other one
+    // already stored it, that session is tracked and its link is live — leave it alone.
+    const stored = await getBookingHold(args.ghlAppointmentId).catch(() => null);
+    if (stored?.stripeSessionId === session.id) return { error: 'hold_exists' };
     // A session nobody tracks must not stay payable: a payment on it would reach the
     // webhook with no hold to settle and the money would sit unmatched.
     await expireCheckoutSession(env, session.id, payment.stripeAccount).catch((e: unknown) =>
