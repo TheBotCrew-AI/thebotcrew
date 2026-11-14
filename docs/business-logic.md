@@ -1531,8 +1531,9 @@ OXXO"); the bot never gives a CLABE — the Checkout page does. Eval: `evals/pay
 **A link for a cita the team booked (`generar-liga`, 2026-11-14, no migration).** Staff book in
 GHL, then add the tag `generar-liga` to the contact. The tag webhook (`worker/staff-pay-link.ts`)
 removes the tag FIRST (opening the hold adds `pago-pendiente`, which fires the webhook again),
-picks the contact's soonest upcoming, not-cancelled cita on a calendar mapped in `calendars`
-(the service → the amount), and runs the bot's own `openBookingHold`: same deadline, methods,
+picks the contact's soonest upcoming, not-cancelled cita on ANY of the location's calendars
+(a calendar mapped in `calendars` gives its service and per-service deposit; any other pays the
+tenant `amount` and is named after the GHL calendar — Leo, 2026-11-14), and runs the bot's own `openBookingHold`: same deadline, methods,
 reminder, confirmation on payment and release on expiry — an unpaid staff cita is cancelled like
 a bot one (Leo's call). The lead gets one fixed message (`buildHoldLinkMessage`, with the
 tenant's `policy_note`) sent past the human pause (`requestedByStaff`: the team asked for it),

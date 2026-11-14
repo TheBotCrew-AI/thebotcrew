@@ -6,6 +6,7 @@ const ghl = {
   removeContactTags: vi.fn(),
   addContactNote: vi.fn(),
   getContactAppointments: vi.fn(),
+  listCalendars: vi.fn(),
 };
 vi.mock('../ghl/client.js', () => ({ GhlClient: vi.fn(() => ghl) }));
 vi.mock('./system-message.js', () => ({ sendSystemMessage: vi.fn() }));
@@ -49,6 +50,7 @@ beforeEach(() => {
     { id: 'appt_later', startTime: IN_9_DAYS, status: 'new', calendarId: 'cal_consulta' },
     { id: 'appt_next', startTime: IN_5_DAYS, status: 'confirmed', calendarId: 'cal_bari' },
   ]);
+  ghl.listCalendars.mockResolvedValue([{ id: 'cal_botox', name: 'Bótox' }]);
   vi.mocked(q.getContactSendTarget).mockResolvedValue({ ghlConversationId: 'conv1', channel: 'whatsapp', contactPhone: '+526141234567' });
   vi.mocked(q.getBookingHold).mockResolvedValue(null);
   vi.mocked(q.logBotEvent).mockResolvedValue(undefined);
@@ -58,24 +60,30 @@ beforeEach(() => {
 
 describe('pickUpcomingCita', () => {
   const cal = { Consulta: 'cal_consulta' };
-  it('soonest upcoming, active, on a mapped calendar — the service comes from the calendar', () => {
+  const names = new Map([['cal_botox', 'Bótox']]);
+  it('soonest upcoming, active, on any calendar — a mapped calendar names its service', () => {
     const pick = pickUpcomingCita(
       [
         { id: 'past', startTime: '2026-11-13T18:00:00Z', calendarId: 'cal_consulta' },
         { id: 'cancelled', startTime: '2026-11-15T18:00:00Z', status: 'cancelled', calendarId: 'cal_consulta' },
         { id: 'deleted', startTime: '2026-11-15T19:00:00Z', calendarId: 'cal_consulta', deleted: true },
-        { id: 'other_cal', startTime: '2026-11-15T20:00:00Z', calendarId: 'cal_unknown' },
-        { id: 'later', startTime: '2026-11-20T18:00:00Z', status: 'new', calendarId: 'cal_consulta' },
+        { id: 'later', startTime: '2026-11-20T18:00:00Z', status: 'new', calendarId: 'cal_botox' },
         { id: 'next', startTime: '2026-11-16T18:00:00Z', status: 'confirmed', calendarId: 'cal_consulta' },
       ],
       cal,
+      names,
       NOW,
     );
     expect(pick).toEqual({ id: 'next', startTime: '2026-11-16T18:00:00Z', serviceName: 'Consulta' });
   });
 
+  it('a calendar the bot does not map → named after the GHL calendar; unknown name → "Cita"', () => {
+    expect(pickUpcomingCita([{ id: 'b', startTime: '2026-11-16T18:00:00Z', calendarId: 'cal_botox' }], cal, names, NOW)?.serviceName).toBe('Bótox');
+    expect(pickUpcomingCita([{ id: 'x', startTime: '2026-11-16T18:00:00Z', calendarId: 'cal_x' }], cal, names, NOW)?.serviceName).toBe('Cita');
+  });
+
   it('nothing upcoming → null', () => {
-    expect(pickUpcomingCita([{ id: 'x', startTime: '2026-11-15T18:00:00Z', status: 'noshow', calendarId: 'cal_consulta' }], cal, NOW)).toBeNull();
+    expect(pickUpcomingCita([{ id: 'x', startTime: '2026-11-15T18:00:00Z', status: 'noshow', calendarId: 'cal_consulta' }], cal, names, NOW)).toBeNull();
   });
 });
 
@@ -101,6 +109,18 @@ describe('handleStaffPayLink', () => {
     expect(sent.text.split('\n').at(-1)).toBe(OPENED.paymentUrl);
     expect(ghl.addContactNote).toHaveBeenCalledWith('c1', expect.stringContaining(OPENED.paymentUrl));
     expect(q.logBotEvent).not.toHaveBeenCalled();
+  });
+
+  it('a cita on a calendar the bot does not book (Bótox) → tenant amount, named after the calendar', async () => {
+    ghl.getContactAppointments.mockResolvedValue([{ id: 'appt_botox', startTime: IN_5_DAYS, status: 'new', calendarId: 'cal_botox' }]);
+    expect(await handleStaffPayLink(tenantWith(), 'c1', NOW)).toBe('sent');
+    expect(ghl.listCalendars).toHaveBeenCalled();
+    expect(openBookingHold).toHaveBeenCalledWith(expect.objectContaining({ ghlAppointmentId: 'appt_botox', serviceName: 'Bótox' }));
+  });
+
+  it('every cita on a mapped calendar → no calendar listing call', async () => {
+    await handleStaffPayLink(tenantWith(), 'c1', NOW);
+    expect(ghl.listCalendars).not.toHaveBeenCalled();
   });
 
   it('only_variants does not apply: the team asked for this cita to be paid', async () => {

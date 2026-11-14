@@ -583,6 +583,19 @@ export class GhlClient {
       .filter((e) => e.id);
   }
 
+  /** A location's calendars, id → name. Needs the `calendars.readonly` scope; [] on failure. */
+  async listCalendars(locationId: string): Promise<Array<{ id: string; name: string }>> {
+    const token = await this.getAccessToken();
+    const res = await fetch(`${this.apiBase}/calendars/?locationId=${encodeURIComponent(locationId)}`, {
+      headers: { Authorization: `Bearer ${token}`, Version: '2021-04-15' },
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { calendars?: Array<{ id?: unknown; name?: unknown }> };
+    return (data.calendars ?? [])
+      .filter((c): c is { id: string; name: string } => typeof c.id === 'string' && typeof c.name === 'string')
+      .map((c) => ({ id: c.id, name: c.name }));
+  }
+
   /**
    * Flip an appointment's status without touching its time — the paid-confirmation
    * webhook's `new` → `confirmed` (0062). `toNotify` stays on so the tenant's

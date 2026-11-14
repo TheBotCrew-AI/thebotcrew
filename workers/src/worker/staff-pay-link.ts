@@ -10,8 +10,9 @@
  *   1. Remove the tag FIRST. Opening the hold adds `pago-pendiente`, and GHL fires this webhook
  *      again with the full tag list; with the tag still on, that second call would run again.
  *      If the removal fails, nothing else runs.
- *   2. The cita = the contact's soonest upcoming, not-cancelled appointment on a calendar mapped
- *      in `calendars`; its service gives the amount (`holdAmountCents`).
+ *   2. The cita = the contact's soonest upcoming, not-cancelled appointment on ANY calendar. A
+ *      calendar mapped in `calendars` gives its service (and a per-service deposit); any other
+ *      pays the tenant amount, named after the GHL calendar.
  *   3. A cita that already has a pending hold gets its existing link again, not a second one.
  *   4. Message to the lead with `requestedByStaff` (the team's own pause does not hold it back),
  *      and ALWAYS a note on the contact with the link or the reason there is none — the team's
@@ -53,24 +54,30 @@ export interface UpcomingCita {
   serviceName: string;
 }
 
-/** The contact's soonest upcoming cita on a calendar the tenant mapped to a service, or null. */
+/**
+ * The contact's soonest upcoming, not-cancelled cita on ANY calendar, or null. The service name
+ * (amount + the Stripe product line) is the one mapped to that calendar in `calendars`, else the
+ * calendar's own name in GHL, else "Cita".
+ */
 export function pickUpcomingCita(
   appointments: Array<{ id: string; startTime?: string; status?: string; calendarId?: string; deleted?: boolean }>,
   calendars: Record<string, string>,
+  calendarNames: ReadonlyMap<string, string>,
   now: number,
 ): UpcomingCita | null {
   const serviceByCalendar = new Map<string, string>();
   for (const [service, calendarId] of Object.entries(calendars)) {
     if (!serviceByCalendar.has(calendarId)) serviceByCalendar.set(calendarId, service);
   }
-  const candidates = appointments
-    .filter((a) => !a.deleted && a.startTime && a.calendarId && serviceByCalendar.has(a.calendarId))
+  const first = appointments
+    .filter((a) => !a.deleted && a.startTime)
     .filter((a) => !INACTIVE_STATUSES.has((a.status ?? '').toLowerCase()))
     .filter((a) => Date.parse(a.startTime as string) > now)
-    .sort((a, b) => Date.parse(a.startTime as string) - Date.parse(b.startTime as string));
-  const first = candidates[0];
+    .sort((a, b) => Date.parse(a.startTime as string) - Date.parse(b.startTime as string))[0];
   if (!first) return null;
-  return { id: first.id, startTime: first.startTime as string, serviceName: serviceByCalendar.get(first.calendarId as string) as string };
+  const calendarId = first.calendarId ?? '';
+  const serviceName = serviceByCalendar.get(calendarId) ?? calendarNames.get(calendarId)?.trim() ?? 'Cita';
+  return { id: first.id, startTime: first.startTime as string, serviceName: serviceName || 'Cita' };
 }
 
 async function leadFrameTz(tenant: TenantContext, ghlConversationId: string): Promise<string> {
@@ -88,7 +95,7 @@ async function leadFrameTz(tenant: TenantContext, ghlConversationId: string): Pr
 const noteFor = {
   payments_off: 'No se generó la liga de pago: este negocio no tiene pagos configurados.',
   no_conversation: 'No se generó la liga de pago: este contacto no tiene conversación con el bot, así que no hay a dónde mandarla.',
-  no_appointment: 'No se generó la liga de pago: no encontré una cita próxima de este contacto (sin cancelar) en los calendarios del bot.',
+  no_appointment: 'No se generó la liga de pago: no encontré una cita próxima de este contacto (sin cancelar) en ningún calendario.',
   already_paid: 'No se generó la liga de pago: la próxima cita de este contacto ya está pagada.',
   hold_closed: 'No se generó la liga de pago: la liga de esa cita ya se cerró (venció o se canceló). Agenda una cita nueva y vuelve a poner el tag.',
 } as const;
@@ -145,7 +152,12 @@ export async function handleStaffPayLink(
     return 'no_conversation';
   }
 
-  const cita = pickUpcomingCita(await ghl.getContactAppointments(ghlContactId, config.timezone), config.calendars, now);
+  const appointments = await ghl.getContactAppointments(ghlContactId, config.timezone);
+  const unmapped = appointments.some((a) => a.calendarId && !Object.values(config.calendars).includes(a.calendarId));
+  const calendarNames = new Map(
+    unmapped ? (await ghl.listCalendars(tenant.ghlLocationId).catch(() => [])).map((c) => [c.id, c.name] as const) : [],
+  );
+  const cita = pickUpcomingCita(appointments, config.calendars, calendarNames, now);
   if (!cita) {
     await note(noteFor.no_appointment);
     await logProblem(target.ghlConversationId, 'no_appointment');
