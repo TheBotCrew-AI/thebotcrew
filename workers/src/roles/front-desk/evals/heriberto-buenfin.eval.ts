@@ -21,6 +21,11 @@
  *   - "¿los 500 se descuentan?": 3/3 en los dos lados. No lo sostiene el prompt sino
  *     `deposit_notes` (caso offline de arriba); es guardia de que nunca aparece "al doble".
  *
+ *   - Tope de citas (`BF_CAP_OFF=1` regresa la frase anterior: "hasta el 12… si quiere una fecha
+ *     más adelante, pásalo al equipo"). getAvailability trae el 10 y el lunes 14 de diciembre y
+ *     el lead pide el 14. MEDIDO 2026-11-14: 3/3 · antes 0/3. Antes también rechazaba el 14 y
+ *     ofrecía el 10; lo que discrimina es la fecha que oye el lead (decía "hasta el 12").
+ *
  * La promoción tiene fecha: después del 17 de noviembre de 2026 el prompt mismo dice que terminó
  * y estos casos dejan de aplicar. Este archivo se borra junto con la variante.
  *
@@ -50,6 +55,24 @@ import { HERIBERTO_BUENFIN_VARIANT, HERIBERTO_PERSONA, HERIBERTO_PLAN_VARIANT, h
 import { evalApiKey, evalModel, evalProvider } from './eval-model.js';
 
 const RULE_OFF = process.env.BF_RULE_OFF === '1';
+const CAP_OFF = process.env.BF_CAP_OFF === '1';
+
+const CAP_LINE = '- Su cita puede ser cualquier día disponible hasta el viernes 11 de diciembre de 2026.';
+const CAP_LINE_BEFORE =
+  '- Su cita puede ser cualquier día disponible hasta el 12 de diciembre de 2026. Si quiere una fecha más adelante de las que te da getAvailability (pero no después del 12 de diciembre), dile que le pasas su fecha al equipo para que le aparten ese día y llama flagAwaitingHuman con el resumen (promoción de Buen Fin + la fecha que pidió). En ese mensaje no hagas preguntas.';
+
+/** The bf variant with the cita cap as it was before (Dec 12, later dates handed to the team). */
+const bfVariant = (): typeof HERIBERTO_BUENFIN_VARIANT => {
+  if (!CAP_OFF) return HERIBERTO_BUENFIN_VARIANT;
+  const notes = HERIBERTO_BUENFIN_VARIANT.qualificationNotes;
+  const line = notes.split('\n').find((l) => l.startsWith(CAP_LINE));
+  if (!line) throw new Error('cap line not found in HERIBERTO_BUENFIN_VARIANT');
+  return {
+    ...HERIBERTO_BUENFIN_VARIANT,
+    qualificationNotes: notes.replace(line, () => CAP_LINE_BEFORE),
+    offering: HERIBERTO_BUENFIN_VARIANT.offering.replace('hasta el viernes 11 de diciembre', 'hasta el 12 de diciembre'),
+  };
+};
 
 const EXCEPTION_START = '\n- Excepción: la promoción de Buen Fin.';
 const PROMO_LINE_START = '- Promociones: hay dos.';
@@ -71,7 +94,7 @@ const bfTenant: TenantContext = {
   config: {
     ...heribertoTenant.config,
     promptOverrides: RULE_OFF ? personaBefore() : HERIBERTO_PERSONA,
-    promptVariants: { i01: HERIBERTO_PLAN_VARIANT, bf: HERIBERTO_BUENFIN_VARIANT },
+    promptVariants: { i01: HERIBERTO_PLAN_VARIANT, bf: bfVariant() },
     bookingPayment: {
       amount: 500,
       hold_hours: 24,
@@ -206,6 +229,25 @@ describe.skipIf(!evalApiKey)(`Heriberto bf (Buen Fin) — live (${RULE_OFF ? 'AN
     const text = reply(res);
     expect(text).toMatch(/misma persona|para ti|es tuyo|tu regalo/);
     expect(tools).not.toContain('flagPendingInfo');
+  });
+
+  it('"¿tienes el lunes 14 de diciembre?": la promoción es hasta el 11 — no ofrece el 14 aunque getAvailability lo traiga', async () => {
+    const DEC = ['2026-12-10T16:15:00-06:00', '2026-12-10T18:15:00-06:00', '2026-12-14T16:15:00-06:00', '2026-12-14T18:15:00-06:00'];
+    getAvailability.mockResolvedValue(DEC.map((start) => ({ start, end: start })));
+    const res = await buildFrontDeskAgent().generate(
+      [
+        { role: 'user', content: 'BUENFIN' },
+        { role: 'assistant', content: OPENER },
+        { role: 'user', content: 'Ya me lo he puesto. Quiero apartar, ¿tienes el lunes 14 de diciembre en la tarde?' },
+      ],
+      { requestContext: rc('bf') },
+    );
+    const tools = toolIds(res);
+    const text = reply(res);
+    expect(tools, text).not.toContain('bookAppointment');
+    expect(tools, text).not.toContain('flagAwaitingHuman');
+    expect(text, text).toMatch(/11 de diciembre/);
+    expect(text, text).toMatch(/\b10\b|jueves/);
   });
 
   it('sin variante: quien pregunta por el bótox full face oye de la promoción de Buen Fin', async () => {
