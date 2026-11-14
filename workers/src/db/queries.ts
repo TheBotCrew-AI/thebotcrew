@@ -2153,7 +2153,7 @@ export async function getBookingHold(ghlAppointmentId: string): Promise<BookingH
   const supabase = getSupabase();
   const { data, error } = await supabase
     .from('booking_holds')
-    .select('id, ghl_appointment_id, stripe_session_id, checkout_url, amount_cents, currency, status, due_at, paid_at, short_code, stripe_account')
+    .select('id, ghl_appointment_id, stripe_session_id, checkout_url, amount_cents, currency, status, due_at, paid_at, short_code, stripe_account, created_at')
     .eq('ghl_appointment_id', ghlAppointmentId)
     .maybeSingle();
   fail('getBookingHold', error);
@@ -2170,6 +2170,7 @@ export async function getBookingHold(ghlAppointmentId: string): Promise<BookingH
     paid_at: string | null;
     short_code: string | null;
     stripe_account: string | null;
+    created_at?: string;
   };
   return {
     id: r.id,
@@ -2183,6 +2184,7 @@ export async function getBookingHold(ghlAppointmentId: string): Promise<BookingH
     paidAt: r.paid_at,
     shortCode: r.short_code,
     stripeAccount: r.stripe_account,
+    ...(r.created_at ? { createdAt: r.created_at } : {}),
   };
 }
 

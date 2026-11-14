@@ -139,7 +139,8 @@ export const mastra = new Mastra({
           } catch {
             return c.json({ error: 'invalid json body' }, 400);
           }
-          const result = await handleTagWebhook(payload);
+          const execCtx = executionCtxStorage.getStore();
+          const result = await handleTagWebhook(payload, execCtx ? (work) => execCtx.waitUntil(work) : undefined);
           return c.json(result.body, result.status);
         },
       }),

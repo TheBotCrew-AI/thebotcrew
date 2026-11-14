@@ -60,6 +60,8 @@ import type { WebhookResult } from './webhook-handler.js';
 
 export async function handleTagWebhook(
   payload: GhlContactTagWebhook,
+  /** The request's `waitUntil`: slow work runs after GHL has its answer (GHL cuts the request at ~3 s). */
+  defer?: (work: Promise<unknown>) => void,
 ): Promise<WebhookResult> {
   // Signature already verified at the route handler (raw body, before parse).
   const parsed = parseContactTagWebhook(payload);
@@ -169,12 +171,17 @@ export async function handleTagWebhook(
 
   // `generar-liga` — the team asks for a payment link for this contact's cita. Last, and
   // non-fatal like the rest: the switches above already applied.
-  let payLink: StaffPayLinkOutcome | undefined;
+  let payLink: StaffPayLinkOutcome | 'scheduled' | undefined;
   if (parsed.tags.includes(GENERATE_PAY_LINK_TAG)) {
-    try {
-      payLink = await handleStaffPayLink(tenant, parsed.contactId);
-    } catch (e) {
+    const work = handleStaffPayLink(tenant, parsed.contactId).catch((e: unknown) => {
       console.error('[tags] staff pay link failed:', e instanceof Error ? e.message : String(e));
+      return undefined;
+    });
+    if (defer) {
+      defer(work);
+      payLink = 'scheduled';
+    } else {
+      payLink = await work;
     }
   }
 

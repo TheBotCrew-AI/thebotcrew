@@ -157,6 +157,23 @@ describe('handleStaffPayLink', () => {
     expect(text).toContain('OXXO');
   });
 
+  it('a pending hold opened seconds ago → the same tag burst: silent, nothing sent or noted', async () => {
+    vi.mocked(q.getBookingHold).mockResolvedValue({
+      status: 'pending', shortCode: 'zzzzzzzzzz', checkoutUrl: 'x', amountCents: 50000, currency: 'mxn', dueAt: '2026-11-15T18:00:00.000Z',
+      createdAt: new Date(NOW - 20_000).toISOString(),
+    } as never);
+    expect(await handleStaffPayLink(tenantWith(), 'c1', NOW)).toBe('concurrent');
+    expect(sendSystemMessage).not.toHaveBeenCalled();
+    expect(ghl.addContactNote).not.toHaveBeenCalled();
+  });
+
+  it('another run is mid-request with Stripe (hold_in_progress) → silent', async () => {
+    vi.mocked(openBookingHold).mockResolvedValue({ error: 'hold_in_progress' });
+    expect(await handleStaffPayLink(tenantWith(), 'c1', NOW)).toBe('concurrent');
+    expect(ghl.addContactNote).not.toHaveBeenCalled();
+    expect(q.logBotEvent).not.toHaveBeenCalled();
+  });
+
   it('a paid cita → note only, nothing sent', async () => {
     vi.mocked(q.getBookingHold).mockResolvedValue({ status: 'paid' } as never);
     expect(await handleStaffPayLink(tenantWith(), 'c1', NOW)).toBe('already_paid');

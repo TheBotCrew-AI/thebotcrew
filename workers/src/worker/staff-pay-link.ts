@@ -13,7 +13,10 @@
  *   2. The cita = the contact's soonest upcoming, not-cancelled appointment on ANY calendar. A
  *      calendar mapped in `calendars` gives its service (and a per-service deposit); any other
  *      pays the tenant amount, named after the GHL calendar.
- *   3. A cita that already has a pending hold gets its existing link again, not a second one.
+ *   3. A cita that already has a pending hold gets its existing link again, not a second one —
+ *      unless that hold is under two minutes old: GHL fires this webhook several times per tag
+ *      change, each with the tag still in its payload, and those copies stand down silently
+ *      (as do the ones that meet the first run mid-request at Stripe: `hold_in_progress`).
  *   4. Message to the lead with `requestedByStaff` (the team's own pause does not hold it back),
  *      and ALWAYS a note on the contact with the link or the reason there is none — the team's
  *      copy when the channel refuses the send (e.g. WhatsApp's 24-hour window).
@@ -45,6 +48,9 @@ export type StaffPayLinkOutcome =
   | 'hold_closed'
   | 'hold_failed'
   | 'concurrent';
+
+/** GHL fires the tag webhook several times per change; a pending hold younger than this is that same burst. */
+export const SAME_REQUEST_WINDOW_MS = 2 * 60 * 1000;
 
 const INACTIVE_STATUSES = new Set(['cancelled', 'noshow', 'showed', 'invalid']);
 
@@ -184,6 +190,9 @@ export async function handleStaffPayLink(
       await note(noteFor.already_paid);
       return 'already_paid';
     }
+    if (existing.status === 'pending' && existing.createdAt && now - Date.parse(existing.createdAt) < SAME_REQUEST_WINDOW_MS) {
+      return 'concurrent';
+    }
     if (existing.status !== 'pending') {
       await note(noteFor.hold_closed);
       await logProblem(target.ghlConversationId, 'hold_closed', { ghlAppointmentId: cita.id, holdStatus: existing.status });
@@ -226,7 +235,7 @@ export async function handleStaffPayLink(
   });
   if ('error' in opened) {
     // A second delivery of the same webhook: the first run stored the hold and sends the link.
-    if (opened.error === 'hold_exists') return 'concurrent';
+    if (opened.error === 'hold_exists' || opened.error === 'hold_in_progress') return 'concurrent';
     const why = failureReason[opened.error] ?? `error al crear la liga (${opened.error})`;
     await note(`No se generó la liga de pago para la cita del ${citaText}: ${why}.`);
     await logProblem(target.ghlConversationId, 'hold_failed', { ghlAppointmentId: cita.id, error: opened.error });

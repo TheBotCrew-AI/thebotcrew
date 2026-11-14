@@ -41,6 +41,18 @@ describe('handleTagWebhook', () => {
     expect(handleStaffPayLink).not.toHaveBeenCalled();
   });
 
+  it('with a waitUntil, the pay link runs after GHL has its answer', async () => {
+    let release!: (v: 'sent') => void;
+    vi.mocked(handleStaffPayLink).mockReturnValue(new Promise((r) => (release = r)));
+    vi.mocked(parseContactTagWebhook).mockReturnValue({ locationId: 'loc1', contactId: 'c1', tags: [GENERATE_PAY_LINK_TAG] });
+    const deferred: Promise<unknown>[] = [];
+    const res = await handleTagWebhook({} as never, (w) => deferred.push(w));
+    expect(res.body).toMatchObject({ ok: true, payLink: 'scheduled' });
+    expect(deferred).toHaveLength(1);
+    release('sent');
+    await expect(deferred[0]).resolves.toBe('sent');
+  });
+
   it('a pay-link crash never fails the webhook (the switches already applied)', async () => {
     vi.mocked(handleStaffPayLink).mockRejectedValue(new Error('boom'));
     vi.mocked(parseContactTagWebhook).mockReturnValue({ locationId: 'loc1', contactId: 'c1', tags: [GENERATE_PAY_LINK_TAG] });

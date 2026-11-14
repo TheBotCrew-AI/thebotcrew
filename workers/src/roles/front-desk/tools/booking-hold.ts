@@ -186,6 +186,9 @@ export async function openBookingHold(args: {
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    // Another run for this same cita is mid-request with Stripe (same idempotency key): it owns
+    // the session, so this one stands down.
+    if (msg.includes('idempotency_key_in_use')) return { error: 'hold_in_progress' };
     console.error('[booking-hold] createCheckoutSession failed:', msg);
     await logBotEvent(tenant.clientId, turn.ghlConversationId, 'payment_error', {
       stage: 'create_checkout_session',

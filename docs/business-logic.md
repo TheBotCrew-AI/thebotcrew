@@ -1540,8 +1540,11 @@ tenant's `policy_note`) sent past the human pause (`requestedByStaff`: the team 
 and the contact ALWAYS gets a GHL note with the link or the reason there is none (no cita, no
 conversation with the bot, payments off, too soon, already paid) — the team's copy when WhatsApp's
 24-hour window refuses the send. A cita that already has a pending hold gets the same link again.
-`only_variants` does not apply here. A second delivery of the same webhook racing the first ends
-`hold_exists` in `openBookingHold` (the other run stored the same session) and leaves that link live.
+`only_variants` does not apply here. GHL fires the tag webhook several times per change (5 in
+3 s on the first live run, 2026-11-14), each with the tag in its payload, and cuts the request at
+~3 s: so the work runs in `waitUntil` after GHL has its 200, and the copies stand down silently —
+mid-request at Stripe (`hold_in_progress`, 409 on the idempotency key), right after the session
+(`hold_exists`, the session is left live), or after the row (a pending hold under 2 min old).
 
 Stripe Connect landed in 0064, the reminder in 0065 (above).
 

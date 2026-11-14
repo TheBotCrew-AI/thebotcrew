@@ -447,6 +447,8 @@ export interface BookingHoldRow {
   shortCode: string | null;
   /** 0064: the Connect account the session lives on; null = the platform's own account. */
   stripeAccount: string | null;
+  /** When the hold was opened. */
+  createdAt?: string;
 }
 
 /** Params for the app_create_booking_hold RPC (0062, `p_short_code` since 0063). */

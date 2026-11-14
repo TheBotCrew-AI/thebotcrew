@@ -163,6 +163,13 @@ describe('openBookingHold', () => {
     spy.mockRestore();
   });
 
+  it('another run is mid-request with Stripe for this cita (409 idempotency_key_in_use) → hold_in_progress, nothing logged', async () => {
+    vi.mocked(createCheckoutSession).mockRejectedValue(new Error('[stripe] createCheckoutSession failed 409: {"error":{"code":"idempotency_key_in_use"}}'));
+    expect(await open()).toEqual({ error: 'hold_in_progress' });
+    expect(q.logBotEvent).not.toHaveBeenCalled();
+    expect(q.createBookingHold).not.toHaveBeenCalled();
+  });
+
   it('the hold row fails because another run already stored this same session → its link is left live', async () => {
     vi.mocked(q.createBookingHold).mockRejectedValue(new Error('duplicate key value violates unique constraint "booking_holds_ghl_appointment_id_key"'));
     vi.mocked(q.getBookingHold).mockResolvedValue({ stripeSessionId: 'cs_1', status: 'pending' } as never);
