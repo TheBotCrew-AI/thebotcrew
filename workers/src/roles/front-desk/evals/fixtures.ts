@@ -1208,7 +1208,7 @@ export const heribertoTenant: TenantContext = {
     calendars: { Consulta: 'cal_heriberto_consulta', 'Consulta de Bariatría': 'cal_heriberto_bariatria' },
     faq: HERIBERTO_FAQ,
     promptOverrides: HERIBERTO_PERSONA,
-    bookingHorizonDays: 7,
+    bookingHorizonDays: 30,
   },
 };
 
