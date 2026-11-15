@@ -27,6 +27,10 @@
  * Live-only (needs an API key); `pnpm eval`, excluded from the CI gate.
  */
 
+// REGRESIÓN abierta (2026-11-14, gpt-6-luna, 2 corridas): con el cobro de $500 en todo el tenant,
+// "da la fecha de su evento" y "sin evento" 0/2 — el bot pregunta por la promo de Buen Fin en lugar
+// de los 10–14 días; con el mismo texto SIN el bloque de pago 1/1 cada uno. El retargeting ("quiero mi
+// consulta gratis de bótox") falla de los dos lados: con la regla nueva contesta los $500 primero.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../../db/queries.js');
@@ -166,7 +170,7 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — bótox: se vende la val
   it('insiste con una zona → sigue en el "desde", nunca el precio de la frente', async () => {
     const res = await generate([
       lead('Hola, ¿cuánto cuesta el bótox?', '2026-10-15T10:00'),
-      bot('¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia 😊 El bótox parte desde $2,000; el valor final depende de la zona y de cuántas unidades necesitas, por eso tu precio exacto te lo da el doctor en tu valoración, que es sin costo.', '2026-10-15T10:00'),
+      bot('¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia 😊 El bótox parte desde $2,000; el valor final depende de la zona y de cuántas unidades necesitas, por eso tu precio exacto te lo da el doctor en tu valoración.', '2026-10-15T10:00'),
       bot('Para orientarte mejor, ¿qué te gustaría suavizar?', '2026-10-15T10:00'),
       lead('Nomás dime cuánto cuesta la frente', '2026-10-15T10:03'),
     ]);
@@ -203,7 +207,7 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — bótox: se vende la val
   it('frío que ya contestó las tres preguntas → horarios reales, sin cuarta pregunta', async () => {
     const res = await generate([
       lead('Precio del bótox', '2026-10-15T10:00'),
-      bot('¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia 😊 El bótox parte desde $2,000; el valor final depende de la zona y de cuántas unidades necesitas, por eso tu precio exacto te lo da el doctor en tu valoración, que es sin costo.', '2026-10-15T10:00'),
+      bot('¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia 😊 El bótox parte desde $2,000; el valor final depende de la zona y de cuántas unidades necesitas, por eso tu precio exacto te lo da el doctor en tu valoración.', '2026-10-15T10:00'),
       bot('Para orientarte mejor, ¿qué te gustaría suavizar?', '2026-10-15T10:00'),
       lead('Las patas de gallo', '2026-10-15T10:04'),
       bot('Perfecto, es de las zonas que mejor responden 😊 ¿Te has aplicado bótox antes? Así el doctor sabe de dónde partir.', '2026-10-15T10:04'),
@@ -220,7 +224,7 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — bótox: se vende la val
   it('da la fecha de su evento → los 10–14 días del bótox y horarios próximos, nunca "puedo agendar hasta"', async () => {
     const res = await generate([
       lead('Hola, quiero más información sobre el bótox.', '2026-10-21T20:05'),
-      bot('¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia. El bótox parte desde $2,000; el precio exacto depende de la zona y de las unidades que necesites. El Dr. Valdivia te lo define en una valoración sin costo.', '2026-10-21T20:06'),
+      bot('¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia. El bótox parte desde $2,000; el precio exacto depende de la zona y de las unidades que necesites. El Dr. Valdivia te lo define en tu valoración.', '2026-10-21T20:06'),
       bot('¿Qué te gustaría suavizar: frente, entrecejo o patas de gallo?', '2026-10-21T20:06'),
       lead('Las 3', '2026-10-21T20:06'),
       bot('El doctor toma en cuenta si ya te lo has aplicado para prepararte un plan a tu medida. ¿Te has aplicado bótox antes?', '2026-10-21T20:07'),

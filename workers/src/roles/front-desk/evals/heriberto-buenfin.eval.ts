@@ -1,14 +1,15 @@
 /**
  * Dr. Heriberto Valdivia — variante `bf` (Buen Fin 2026): Bótox Full Face a $3,750 con un Hollywood
- * Peel de regalo, que se aparta con un depósito de $500 (Stripe, `booking_payment.only_variants`)
+ * Peel de regalo, que se aparta con un depósito de $500 (Stripe; desde 2026-11-14 todo el tenant cobra)
  * hasta el martes 17 de noviembre de 2026.
  *
  * Lo que la promoción pone en riesgo:
  *  1. El precio. La regla de casa "# Bótox" prohíbe dar el precio del full face y manda sobre el
  *     flujo; la promoción ES un precio de full face. La excepción vive en houseRules y el flujo
  *     en la variante.
- *  2. "Al doble". El `deposit_note` del tenant es el de `i01` (el depósito se acredita al doble);
- *     aquí se descuenta del total. `booking_payment.deposit_notes.bf` lo cambia para la variante.
+ *  2. El depósito. El `deposit_note` del tenant dice que se descuenta del tratamiento; aquí se
+ *     descuenta de los $3,750. `booking_payment.deposit_notes.bf` lo cambia para la variante. (Hasta
+ *     2026-11-14 el del tenant era el "al doble" de `i01`, que ya no existe.)
  *  3. El arranque por palabra clave: APARTO va directo a horarios, BUENFIN y PEEL preguntan si es
  *     su primera vez.
  *
@@ -95,15 +96,6 @@ const bfTenant: TenantContext = {
     ...heribertoTenant.config,
     promptOverrides: RULE_OFF ? personaBefore() : HERIBERTO_PERSONA,
     promptVariants: { i01: HERIBERTO_PLAN_VARIANT, bf: bfVariant() },
-    bookingPayment: {
-      amount: 500,
-      hold_hours: 24,
-      deposit_note: 'se te acredita al doble en tu tratamiento si decides realizarlo',
-      deposit_notes: { bf: 'se descuenta de los $3,750 de tu Bótox Full Face' },
-      policy_note:
-        'El depósito no es reembolsable, porque el Dr. Valdivia va al consultorio únicamente para atender las citas agendadas; si algo se te complica, con gusto te ayudamos a reagendar.',
-      only_variants: ['i01', 'bf'],
-    },
   },
 };
 
@@ -155,13 +147,17 @@ describe('Heriberto bf (Buen Fin) — prompt (offline)', () => {
   const build = (variant?: string) =>
     buildFrontDeskInstructions(scopeBookingPayment(config, variant), new Date().toISOString(), '+526141234567', undefined, undefined, undefined, variant);
 
-  it('bf pays with its own deposit line; i01 keeps "al doble"; the base does not pay', () => {
+  it('bf pays with its own deposit line; i01 and the base pay the tenant line; nobody says "al doble"', () => {
     const bf = build('bf');
     expect(bf).toContain('# Apartado con pago');
     expect(bf).toContain('se descuenta de los $3,750');
     expect(bf).not.toContain('al doble');
-    expect(build('i01')).toContain('se te acredita al doble');
-    expect(build(undefined)).not.toContain('# Apartado con pago');
+    for (const v of ['i01', undefined]) {
+      const other = build(v);
+      expect(other).toContain('# Apartado con pago');
+      expect(other).toContain('(se descuenta de tu tratamiento)');
+      expect(other).not.toContain('al doble');
+    }
   });
 
   it.skipIf(RULE_OFF)('the flow section the houseRules exception points at exists in the variant', () => {

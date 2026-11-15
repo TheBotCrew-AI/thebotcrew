@@ -86,7 +86,7 @@ Tu objetivo es dejar la evaluación agendada. Cuando te la confirmen, agradeces 
     },
     {
       id: 'lc6-sin-riesgo',
-      title: 'C6 — evaluación sin costo',
+      title: 'C6 — tus $500 están seguros',
       shows: 'Pregunta si puede empezar en dos meses: Sofía le explica el plazo de 14 días sin inventar nada.',
       lead: {
         name: 'Gabriela',
@@ -155,7 +155,7 @@ Tu objetivo es dejar la evaluación agendada. Cuando te la confirmen, agradeces 
     {
       id: 'lc12-bonos',
       title: 'C12 — láser con bonos incluidos',
-      shows: 'Viene por los bonos: Sofía lista lo que incluye (kit de $1,500, seguimiento, evaluación sin costo) y contesta por el precio de $2,999 del mes pasado.',
+      shows: 'Viene por los bonos: Sofía lista lo que incluye (kit de $1,500 y seguimiento) y contesta por el precio de $2,999 del mes pasado.',
       lead: {
         name: 'Mariana',
         phone: '+526141110012',

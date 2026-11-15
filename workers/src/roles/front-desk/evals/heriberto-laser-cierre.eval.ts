@@ -4,9 +4,10 @@
  * `lc7` (misma sección de cierre), cambia sólo el ángulo de entrada. El primer mensaje tiene que
  * decir lo que prometió el anuncio, sin perder las reglas de la oferta:
  *  - el precio normal $4,500 y el especial $3,500, con la condición de los 14 días;
- *  - la evaluación con el médico, sin costo (C12 la lista entre los bonos);
+ *  - nunca "sin costo": desde 2026-11-14 la evaluación se aparta con $500 que se descuentan de la
+ *    primera sesión (C12 ya no la lista entre los bonos; el depósito se dice al ofrecer horarios);
  *  - C11: los $3,000 de ahorro son un EJEMPLO de 3 sesiones, no una garantía;
- *  - C12: el kit con su valor de $1,500 y el seguimiento.
+ *  - C12: el kit y el seguimiento (el valor del kit, $1,500, va por goteo).
  *
  * `HNC_RED=1` corre los mismos mensajes con la conversación fijada en `lc7` (el ángulo del anuncio
  * "Precio especial", que no conoce el 22%, el ahorro ni los bonos): el lado rojo de cada caso.
@@ -62,8 +63,8 @@ const expectTheOffer = (text: string) => {
   expect(text).toMatch(/4,?500/);
   expect(text).toMatch(/3,?500/);
   expect(text).toMatch(/14 d[ií]as/);
-  expect(text).toMatch(/sin costo|no tiene costo|gratis|gratuita/i);
-  expect(text).not.toMatch(/\$\s?500\b|2,?999/);
+  expect(text).not.toMatch(/sin costo|no tiene costo|gratis|gratuit|cortes[ií]a/i);
+  expect(text).not.toMatch(/2,?999/);
 };
 
 beforeEach(() => {
@@ -88,10 +89,10 @@ describe.skipIf(!evalApiKey)(`Heriberto — láser, anuncios de cierre C10–C12
     expect(text).toMatch(/por ejemplo|ejemplo|depende|define/i);
   });
 
-  it('C12 "bonos": kit con valor de $1,500, seguimiento y evaluación sin costo', async () => {
+  // The kit's $1,500 goes "por goteo, si lo pregunta" (prod lc12): the opener names the kit only.
+  it('C12 "bonos": el kit y el seguimiento', async () => {
     const text = await run('lc12', 'Hola, quiero el láser CO2 con bonos incluidos');
     expectTheOffer(text);
-    expect(text).toMatch(/1,?500/);
     expect(text).toMatch(/kit/i);
     expect(text).toMatch(/seguimiento/i);
   });

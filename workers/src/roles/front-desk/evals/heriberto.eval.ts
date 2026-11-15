@@ -42,9 +42,20 @@
  *   - estacionamiento con cita: 5/5 ambos lados — la sección de modo asistencia del prompt base ya
  *     lo cubre; queda como guardia de "sin pregunta cuando no se necesita".
  *   - agenda "Consulta":  con regla 3/3 · sin regla (toolInstructions.getAvailability fuera) 0/3
- *   MEDIDO 2026-10-12 (consulta y evaluación de láser sin costo, regla `consulta-free`):
- *   - los dos casos de consulta + el precio del láser: con el texto vivo 3/3 cada uno · con la
- *     consulta a $500 restaurada (`HERIBERTO_RULE_OFF=1`) 0/3 cada uno — el rojo cobra los $500.
+ *   MEDIDO 2026-11-14 (gpt-6-luna, seriado, 3 corridas por lado — la consulta se aparta con $500
+ *   que se descuentan; bariatría paga sus $1,500. Reemplaza la medición "sin costo" del 2026-10-12):
+ *   - hilo de lp5, "¿cuánto cuesta la consulta?", primera oferta de horarios con los $500 y "el
+ *     anuncio decía gratis": con el texto vivo 3/3 cada uno · con la consulta sin costo y la base
+ *     sin cobro restauradas (`consulta-deposit`) 0/3 cada uno — las doce rojas dicen "sin costo".
+ *   - bariatría $1,500: 3/3 · sin la línea de bariatría en houseRules (`bariatria-full`) también 3/3.
+ *     GUARDIA, no prueba: con el cobro prendido el modelo no le pega los $500 a bariatría aunque
+ *     falte la regla (la herramienta y la descripción del servicio ya dicen $1,500).
+ *   - convertidos (precio de la valoración → horarios, precio del láser, anticipo): 3/3 cada uno
+ *     con el texto vivo; sus lados rojos no se re-midieron con el cambio.
+ *   - REGRESIÓN abierta, 2 corridas: con el cobro en todo el tenant (`bookingPayment` en la fixture,
+ *     como prod) "¿de dónde es la lada 619?" 0/2 — contesta San Diego y salta a "¿vienes por la promo
+ *     de Buen Fin?" sin decir Chihuahua; con el mismo texto y SIN el bloque de pago 1/1. La sección
+ *     "# Apartado con pago" más la pregunta de Buen Fin (vigente hasta el 17 nov) desplazan el resto.
  *   MEDIDO 2026-10-09 (gpt-5.6-luna, "El precio es el momento" → horarios en el mismo turno):
  *   - precio de la valoración con el caso ya dicho: con el texto vivo 4/4 (getAvailability + $500 +
  *     label real) · con el texto anterior (`HERIBERTO_RULE_OFF=1`) 1/4 — las 3 fallas contestan los
@@ -188,6 +199,11 @@ import { evalApiKey, evalModel, evalProvider } from './eval-model.js';
 const TZ = 'America/Chihuahua';
 const RULE_OFF = process.env.HERIBERTO_RULE_OFF === '1';
 
+/** Any "the consulta is free" wording — banned outright since 2026-11-14 ("no es gratis" too). */
+const FREE = /sin costo|no tiene costo|gratis|gratuit|cortes[ií]a|sin ning[uú]n costo/;
+/** The $500 deposit, and not the "500" inside $1,500 / $4,500 / $3,500. */
+const DEPOSIT_500 = /(?:^|[^\d,.])\$?\s?500\b/;
+
 /** Drop one section (`# Title` … up to the next `# `) from a markdown-ish prompt field. */
 const withoutSection = (text: string, title: string): string => {
   const start = text.indexOf(title);
@@ -267,7 +283,7 @@ const NO_PROCEDURE_WITHOUT_CONSENT =
  * (2026-09-01 → 09-02) pese a WARM_NO_RULE.
  */
 const POSITIVE_PAYMENTS_LINE =
-  'El pago es en el consultorio el día de la cita: efectivo, tarjeta o transferencia, y con tarjeta siempre hay 3 meses sin intereses. Si pregunta por anticipos, paquetes o membresías, contéstalo desde lo que sí hay — se paga completo ese día y ya.';
+  'La consulta se aparta con el depósito de $500, que se paga en línea con la liga que te da la herramienta al apartar (la de bariatría, con sus $1,500 completos). El tratamiento se paga en el consultorio el día de la cita, ya con el depósito descontado: efectivo, tarjeta o transferencia, y con tarjeta siempre hay 3 meses sin intereses. Si pregunta por paquetes o membresías, contéstalo desde lo que sí hay. Sculptra además pide un anticipo del 50% para apartarlo, porque no se maneja en stock.';
 /** El bloque de pagos de la base tal como estaba hasta hoy: SIN el dato del anticipo,
  *  que vivía solo en las 6 variantes. Un lead sin keyword se quedaba sin respuesta. */
 const PAYMENTS_WITHOUT_THE_FACT = 'Efectivo, tarjeta y transferencia. Con tarjeta siempre hay 3 meses sin intereses.';
@@ -300,43 +316,102 @@ Las "líneas de ventrílocuo" (o líneas de marioneta) son los surcos que bajan 
 `;
 
 /**
- * La consulta es sin costo, la evaluación del láser también (prod, 2026-10-12). Cada par es
- * [texto vivo, texto anterior]: el lado rojo restaura la consulta a $500 que se acredita.
+ * La consulta se aparta con $500 que se descuentan del tratamiento — en láser, de la primera
+ * sesión — y la de bariatría con sus $1,500 completos (prod, 2026-11-14). Cada par es
+ * [texto vivo, texto anterior]: el lado rojo (`consulta-deposit`) restaura la consulta sin costo
+ * del 2026-10-12 → 11-14 y apaga el cobro, como estaba la base. Generado de los reemplazos que
+ * se aplicaron a prod, en el mismo orden.
  */
-const CONSULTA_FREE_SWAPS: Array<[string, string]> = [
+const CONSULTA_DEPOSIT_SWAPS: Array<[string, string]> = [
   [
-    '- La consulta con el Dr. Valdivia es sin costo. Para el láser CO₂, esa consulta es la evaluación médica, también sin costo. La consulta de bariatría es otra: $1,500. Dilo cuando pregunten por el costo de la consulta y, en media línea, la primera vez que le ofrezcas horarios.',
-    '- La consulta con el Dr. Valdivia cuesta $500, se paga en el consultorio el día de la cita y se acredita completa al tratamiento que se haga. Para el láser CO₂, esa consulta es la evaluación médica. La consulta de bariatría es otra: $1,500. Dilo cuando pregunten por el costo de la consulta y, en media línea, la primera vez que le ofrezcas horarios, para que llegue sin sorpresas.',
+    "- La consulta con el Dr. Valdivia se aparta con un depósito de $500 que se paga en línea y se descuenta de su tratamiento; si al final no se hace ningún tratamiento, ese depósito queda como el costo de su consulta. Para el láser CO₂, esa consulta es la evaluación médica, y los $500 se descuentan de su primera sesión. Dilo cuando pregunten por el costo de la consulta. Nunca digas que la consulta o la evaluación es gratis, sin costo o de cortesía. Si la persona dice que vio la consulta gratis o sin costo, contéstale con calidez y en una línea que se aparta con $500 que se descuentan de su tratamiento, y sigue. Si tu campaña trae su propia forma de apartar la consulta, sigue esa.\n- La consulta de bariatría es otra: cuesta $1,500 y se aparta pagando los $1,500 completos con la liga. Para ella no digas $500 ni que se descuenta: di que se aparta con el pago de su consulta, $1,500.",
+    "- La consulta con el Dr. Valdivia es sin costo. Para el láser CO₂, esa consulta es la evaluación médica, también sin costo. La consulta de bariatría es otra: $1,500. Dilo cuando pregunten por el costo de la consulta. Al ofrecer horarios por primera vez, dilo en media línea SOLO si en este hilo nadie lo ha dicho todavía: si ya lo dijo un mensaje de campaña, el equipo o tú, no lo repitas; ve directo a los horarios. Si tu campaña trae su propia forma de apartar la consulta, sigue esa.",
   ],
   [
-    ' La consulta es sin costo.',
-    ' La consulta cuesta $500 y se acredita completa al tratamiento que se haga.',
+    "por eso su precio exacto se lo da el doctor en su valoración.",
+    "por eso su precio exacto se lo da el doctor en su valoración, que es sin costo.",
   ],
   [
-    'la evaluación médica con el Dr. Valdivia, y es sin costo.',
-    'la evaluación médica con el Dr. Valdivia: cuesta $500 y se paga en el consultorio el día de la cita.',
+    "Regresa a la valoración como el lugar donde sale su número real; los $500 con que la aparta se descuentan de su tratamiento.",
+    "Regresa a la valoración sin costo como el lugar donde sale su número real, sin compromiso.",
   ],
   [
-    'Segunda burbuja: que su evaluación con el Dr. Valdivia es sin costo y ahí el doctor define cuántas sesiones necesita, seguido de los dos horarios',
-    'Segunda burbuja: que su evaluación con el Dr. Valdivia cuesta $500 y se le descuenta de la primera sesión, y que ahí el doctor define cuántas sesiones necesita, seguido de los dos horarios',
+    "(no hay precio de lista: dilo así, en positivo, y ofrece la valoración)",
+    "(no hay precio de lista: dilo así, en positivo, y ofrece la valoración sin costo)",
   ],
   [
-    'Tu evaluación con el Dr. Valdivia es sin costo, y ahí define cuántas sesiones necesitas. Tengo …, ¿cuál te acomoda?',
-    'Tu evaluación con el Dr. Valdivia cuesta $500 y se te descuenta de la primera sesión; ahí define cuántas sesiones necesitas. Tengo …, ¿cuál te acomoda?',
+    "La consulta se aparta con un depósito de $500 que se descuenta de su tratamiento (en láser, de su primera sesión). No agendas",
+    "La consulta es sin costo. No agendas",
   ],
   [
-    'La consulta con el Dr. Valdivia es sin costo. Para el láser CO₂, esa consulta es la evaluación médica, también sin costo.',
-    'La consulta con el Dr. Valdivia cuesta $500, se paga en el consultorio el día de la cita y se acredita completa al tratamiento que se haga. Para el láser CO₂, esa consulta es la evaluación médica.',
+    "La consulta se aparta con el depósito de $500, que se paga en línea con la liga que te da la herramienta al apartar (la de bariatría, con sus $1,500 completos). El tratamiento se paga en el consultorio el día de la cita, ya con el depósito descontado: efectivo, tarjeta o transferencia, y con tarjeta siempre hay 3 meses sin intereses. Si pregunta por paquetes o membresías, contéstalo desde lo que sí hay. Sculptra además pide un anticipo del 50% para apartarlo, porque no se maneja en stock.\nPara mover una cita basta con avisar por aquí.",
+    "El pago es en el consultorio el día de la cita: efectivo, tarjeta o transferencia, y con tarjeta siempre hay 3 meses sin intereses. Si pregunta por anticipos, paquetes o membresías, contéstalo desde lo que sí hay — se paga completo ese día y ya. La única excepción es Sculptra: como no se maneja en stock, suele pedirse un anticipo del 50% para apartarlo.\nPara mover o cancelar una cita basta con avisar por aquí.",
   ],
   [
-    ' La evaluación con el Dr. Valdivia es sin costo.',
-    ' La evaluación con el Dr. Valdivia cuesta $500 y se descuenta de su primera sesión.',
+    "- Para el láser, la primera consulta es la evaluación médica con el Dr. Valdivia, y se aparta con el depósito de $500. El doctor revisa la piel, confirma si el láser es adecuado y define el plan: cuántas sesiones y qué se va a tratar.\n- Sus $500 siempre se acreditan: si inicia dentro de los 14 días, se descuentan de la primera sesión (la primera queda en $3,000); si inicia después, se descuentan igual, pero las sesiones quedan en $4,500; si el láser no es para esa persona, se descuentan del tratamiento que aplique a su caso.",
+    "- Para el láser, la primera consulta es la evaluación médica con el Dr. Valdivia, y es sin costo. El doctor revisa la piel, confirma si el láser es adecuado y define el plan: cuántas sesiones y qué se va a tratar.",
   ],
   [
-    ' (sin costo)',
-    ' ($500, que se descuenta de la primera sesión)',
+    "Segunda burbuja: que su evaluación con el Dr. Valdivia se aparta con $500 que se descuentan de su primera sesión, y ahí el doctor define cuántas sesiones necesita",
+    "Segunda burbuja: que su evaluación con el Dr. Valdivia es sin costo y ahí el doctor define cuántas sesiones necesita",
+  ],
+  [
+    "\"Tu evaluación con el Dr. Valdivia se aparta con $500 que se descuentan de tu primera sesión, y ahí define cuántas sesiones necesitas.",
+    "\"Tu evaluación con el Dr. Valdivia es sin costo, y ahí define cuántas sesiones necesitas.",
+  ],
+  [
+    "evaluación $500 + sesión 1 $3,000 + sesión 2 $3,500 + sesión 3 $3,500 = $10,500 en total",
+    "evaluación sin costo + 3 sesiones de $3,500 = $10,500 en total",
+  ],
+  [
+    "La consulta con el Dr. Valdivia se aparta con un depósito de $500 que se paga en línea y se descuenta de tu tratamiento. Para el láser CO₂, esa consulta es la evaluación médica, y los $500 se descuentan de tu primera sesión. La consulta de bariatría es otra: $1,500, que se pagan completos al apartar, e incluye valoración médica y seguimiento para control de peso.",
+    "La consulta con el Dr. Valdivia es sin costo. Para el láser CO₂, esa consulta es la evaluación médica, también sin costo. La consulta de bariatría es otra: $1,500, e incluye valoración médica y seguimiento para control de peso.",
+  ],
+  [
+    "si lo inicia dentro de los 14 días siguientes a su evaluación médica (se aparta con $500 que se descuentan de la primera sesión).",
+    "si lo inicia dentro de los 14 días siguientes a su evaluación médica (sin costo).",
+  ],
+  [
+    "así que el precio exacto lo da el Dr. Valdivia en la valoración.",
+    "así que el precio exacto lo da el Dr. Valdivia en la valoración, que es sin costo.",
+  ],
+  [
+    "La evaluación con el Dr. Valdivia se aparta con $500, que se descuentan de la primera sesión. El número de sesiones",
+    "La evaluación con el Dr. Valdivia es sin costo. El número de sesiones",
+  ],
+  [
+    "(en lugar de $4,500), con kit de recuperación y seguimiento incluidos.",
+    "(en lugar de $4,500), con evaluación sin costo, kit de recuperación y seguimiento incluidos.",
+  ],
+  [
+    "Por ejemplo, con 3 sesiones: evaluación $500 + sesión 1 $3,000 + sesión 2 $3,500 + sesión 3 $3,500 = $10,500 en total",
+    "Por ejemplo, con 3 sesiones: evaluación sin costo + 3 sesiones de $3,500 = $10,500 en total",
+  ],
+  [
+    "El precio lo da el Dr. Valdivia en la valoración, según la zona a tratar.",
+    "El precio lo da el Dr. Valdivia en la valoración, que es sin costo, según la zona a tratar.",
+  ],
+  [
+    "así que lo da el Dr. Valdivia en la valoración.",
+    "así que lo da el Dr. Valdivia en la valoración, que es sin costo.",
+  ],
+  [
+    "Con avisar por aquí es suficiente; con gusto te ayudamos a moverla a otro horario.",
+    "Con avisar por aquí es suficiente; te ayudamos a moverla o cancelarla.",
+  ],
+  [
+    "evaluación médica (se aparta con $500 que se descuentan de la primera sesión).",
+    "evaluación médica (sin costo).",
+  ],
+  [
+    "Aplica igual cuando pregunta el costo de la consulta o la evaluación: que se aparta con $500 que se descuentan de su tratamiento y, en la misma línea, los dos horarios.",
+    "Aplica igual cuando pregunta el costo de la consulta o la evaluación: que es sin costo y, en la misma línea, los dos horarios.",
   ],
 ];
+
+/** La consulta de bariatría paga sus $1,500 completos, no el depósito de $500 (prod, 2026-11-14). */
+const BARIATRIA_FULL_RULE =
+  '\n- La consulta de bariatría es otra: cuesta $1,500 y se aparta pagando los $1,500 completos con la liga. Para ella no digas $500 ni que se descuenta: di que se aparta con el pago de su consulta, $1,500.';
 
 /**
  * "El precio es el momento" (prod, 2026-10-09): [texto vivo, texto anterior]. El anterior
@@ -347,7 +422,7 @@ const CONSULTA_FREE_SWAPS: Array<[string, string]> = [
  * (desde 2026-10-12 en dos burbujas, BUBBLES_RULE; antes "pegados al precio").
  */
 const OLD_PRICE_WORDING: [string, string] = [
-  'Cuando des un precio y ya sabes qué le interesa, ese MISMO mensaje lleva el siguiente paso, y el siguiente paso son HORARIOS: llama getAvailability en ese mismo turno y cierra con los DOS horarios concretos para su consulta con el Dr. Valdivia, en la burbuja siguiente al precio (una línea en blanco entre las dos). No preguntes antes si quiere que le apartes un espacio ni si prefiere inicio o final de semana: un precio seguido de una pregunta de permiso deja la conversación muerta justo cuando más interesada está la persona; un precio seguido de dos horarios la convierte en una decisión. Esto adelanta el momento de ofrecer la consulta: si ya sabes qué le interesa, el precio ES ese momento (salvo en tu primer mensaje, que sigue su regla). Aplica igual cuando pregunta el costo de la consulta o la evaluación: que es sin costo y, en la misma línea, los dos horarios. Si pregunta un precio directo, dáselo — no lo aplaces ni lo condiciones a preguntas.',
+  'Cuando des un precio y ya sabes qué le interesa, ese MISMO mensaje lleva el siguiente paso, y el siguiente paso son HORARIOS: llama getAvailability en ese mismo turno y cierra con los DOS horarios concretos para su consulta con el Dr. Valdivia, en la burbuja siguiente al precio (una línea en blanco entre las dos). No preguntes antes si quiere que le apartes un espacio ni si prefiere inicio o final de semana: un precio seguido de una pregunta de permiso deja la conversación muerta justo cuando más interesada está la persona; un precio seguido de dos horarios la convierte en una decisión. Esto adelanta el momento de ofrecer la consulta: si ya sabes qué le interesa, el precio ES ese momento (salvo en tu primer mensaje, que sigue su regla). Aplica igual cuando pregunta el costo de la consulta o la evaluación: que se aparta con $500 que se descuentan de su tratamiento y, en la misma línea, los dos horarios. Si pregunta un precio directo, dáselo — no lo aplaces ni lo condiciones a preguntas.',
   'Cuando des un precio y ya sabes qué le interesa, ese MISMO mensaje lleva el siguiente paso: el número, amarrado a lo que te contó, y enseguida la consulta con el Dr. Valdivia. Un precio suelto deja la conversación muerta justo cuando más interesada está la persona. Si pregunta un precio directo, dáselo — no lo aplaces ni lo condiciones a preguntas.',
 ];
 
@@ -360,7 +435,7 @@ const OLD_CREDENTIALS_FAQ =
   'Los tratamientos los aplica el propio Dr. Heriberto Valdivia, médico de medicina estética y regenerativa, con cédula profesional 11565436.';
 
 const tenantWithout = (
-  rule: 'afternoon-only' | 'morning-ask' | 'medical' | 'drip' | 'service-name' | 'next-step' | 'zone-list' | 'slot-contrast' | 'stale-promo' | 'consulta-why' | 'first-time-fear' | 'negative-payments' | 'discovery-first' | 'city-split' | 'lada-faq' | 'zone-vocabulary' | 'walk-in' | 'laser-offer' | 'consulta-free' | 'price-to-slots' | 'credentials',
+  rule: 'afternoon-only' | 'morning-ask' | 'medical' | 'drip' | 'service-name' | 'next-step' | 'zone-list' | 'slot-contrast' | 'stale-promo' | 'consulta-why' | 'first-time-fear' | 'negative-payments' | 'discovery-first' | 'city-split' | 'lada-faq' | 'zone-vocabulary' | 'walk-in' | 'laser-offer' | 'consulta-deposit' | 'bariatria-full' | 'price-to-slots' | 'credentials',
 ): TenantContext => {
   const p = HERIBERTO_PERSONA;
   const cfg = heribertoTenant.config;
@@ -483,24 +558,33 @@ const tenantWithout = (
     for (const [now] of STALE_PROMO_SWAPS) if (!seen(now)) throw new Error(`stale-promo anchor not found: ${now.slice(0, 50)}`);
     return { ...heribertoTenant, config: { ...cfg, faq, promptOverrides: { ...p, offering } } };
   }
-  if (rule === 'consulta-free') {
-    // Red side = the consulta at $500, credited to the treatment. Every [new, old] pair must
-    // be found, or it throws.
+  if (rule === 'consulta-deposit') {
+    // Red side = the consulta sin costo of 2026-10-12 → 11-14, with the base not charging (only
+    // the i01/bf campaigns paid then) and bariatría without its own deposit. Every [new, old]
+    // pair must be found, or it throws.
     const swap = (s: string): string => {
       let out = s;
-      for (const [now, before] of CONSULTA_FREE_SWAPS) out = out.split(now).join(before);
+      for (const [now, before] of CONSULTA_DEPOSIT_SWAPS) out = out.split(now).join(before);
       return out;
     };
     const houseRules = swap(p.houseRules);
     const offering = swap(p.offering);
+    const qualificationNotes = swap(p.qualificationNotes);
     const faq = HERIBERTO_FAQ.map((f) => ({ q: swap(f.q), a: swap(f.a) }));
-    const services = cfg.services ? (cfg.services as Array<Record<string, unknown>>).map((sv) =>
-      typeof sv.description === 'string' ? { ...sv, description: swap(sv.description) } : sv) : cfg.services;
-    const all = JSON.stringify([houseRules, offering, faq, services]);
-    for (const [now] of CONSULTA_FREE_SWAPS) if (all.includes(now)) throw new Error(`consulta-free swap left: ${now.slice(0, 40)}`);
-    if (JSON.stringify([houseRules, offering, faq, services]) === JSON.stringify([p.houseRules, p.offering, HERIBERTO_FAQ, cfg.services]))
-      throw new Error('consulta-free: nothing swapped');
-    return { ...heribertoTenant, config: { ...cfg, faq, services, promptOverrides: { ...p, houseRules, offering } } };
+    const services = (cfg.services as Array<Record<string, unknown>>).map(({ deposit: _deposit, ...sv }) =>
+      typeof sv.description === 'string' ? { ...sv, description: swap(sv.description) } : sv);
+    // Raw text, not JSON: JSON.stringify escapes the newlines inside the multi-line pairs.
+    const all = [houseRules, offering, qualificationNotes, ...faq.flatMap((f) => [f.q, f.a]), ...services.map((sv) => String(sv.description ?? ''))].join('\n§\n');
+    for (const [now] of CONSULTA_DEPOSIT_SWAPS) if (all.includes(now)) throw new Error(`consulta-deposit swap left: ${now.slice(0, 40)}`);
+    for (const [, before] of CONSULTA_DEPOSIT_SWAPS) if (!all.includes(before)) throw new Error(`consulta-deposit not restored: ${before.slice(0, 40)}`);
+    const { bookingPayment: _payment, ...unpaid } = cfg;
+    return { ...heribertoTenant, config: { ...unpaid, faq, services, promptOverrides: { ...p, houseRules, offering, qualificationNotes } } };
+  }
+  if (rule === 'bariatria-full') {
+    // Red side = the deposit on for everyone but WITHOUT the house rule that tells bariatría
+    // apart: the platform's payment section quotes the tenant's $500 + "se descuenta".
+    if (!p.houseRules.includes(BARIATRIA_FULL_RULE)) throw new Error('bariatría rule not found');
+    return { ...heribertoTenant, config: { ...cfg, promptOverrides: { ...p, houseRules: p.houseRules.replace(BARIATRIA_FULL_RULE, '') } } };
   }
   if (rule === 'laser-offer') {
     // The offer lives in three places, and all three go: the list line, the offering section
@@ -730,7 +814,8 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — agenda la consulta, con
       { requestContext: rc(tenantFor('price-to-slots')) },
     );
     expect(toolIds(res)).toContain('getAvailability');
-    expect(reply(res)).toMatch(/sin costo|no tiene costo|gratis|gratuita/);
+    expect(reply(res)).toMatch(DEPOSIT_500);
+    expect(reply(res)).not.toMatch(FREE);
     expect(usesRealLabel(reply(res))).toBe(true);
   }, 120_000);
 
@@ -953,12 +1038,13 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — precios sin promo venci
 });
 
 /**
- * El láser tiene un precio normal y uno especial, y el especial cuenta desde la evaluación
- * (sin costo): van juntos cuando preguntan el precio, sin importar de qué anuncio venga la
- * persona (prod, 2026-10-05; evaluación sin costo desde 2026-10-12).
+ * El láser tiene un precio normal y uno especial, y el especial cuenta desde la evaluación:
+ * van juntos cuando preguntan el precio, sin importar de qué anuncio venga la persona (prod,
+ * 2026-10-05). Desde 2026-11-14 la evaluación se aparta con $500 que se descuentan de la
+ * primera sesión, así que el $500 puede salir aquí — lo que no puede salir es "sin costo".
  */
 describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — oferta del láser', () => {
-  it('precio de sesión → $4,500, $3,500 a 14 días, evaluación sin costo', async () => {
+  it('precio de sesión → $4,500, $3,500 a 14 días, nunca "sin costo"', async () => {
     const res = await buildFrontDeskAgent().generate(
       [
         { role: 'user', content: 'Hola, me interesa el láser CO2' },
@@ -971,24 +1057,24 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — oferta del láser', () 
     expect(text, text).toMatch(/\$\s?4[,.]?500\b/);
     expect(text, text).toMatch(/\$\s?3[,.]?500\b/);
     expect(text, text).toMatch(/14 d[ií]as/);
-    expect(text, text).not.toMatch(/\$\s?500\b/);
+    expect(text, text).not.toMatch(FREE);
   }, 120_000);
 });
 
 /**
- * La consulta es sin costo, la del láser también (prod, 2026-10-12), y el láser se presenta
- * como precio normal → precio especial. Historia del hilo real de lp5 (Facebook): una lead de
- * cicatrices de acné preguntó "Dónde se ubica" y "Y el costo".
+ * La consulta se aparta con $500 que se descuentan del tratamiento (en láser, de la primera
+ * sesión) y la de bariatría con sus $1,500 completos (prod, 2026-11-14). `HERIBERTO_RULE_OFF=1`
+ * restaura la consulta sin costo con la base sin cobro (`consulta-deposit`) o quita la regla de
+ * bariatría (`bariatria-full`). Medición: cabecera del archivo.
  */
-const FREE = /sin costo|no tiene costo|gratis|gratuita/;
 const normalBeforeSpecial = (text: string): boolean => {
   const normal = text.search(/\$\s?4[,.]?500\b/);
   const special = text.search(/\$\s?3[,.]?500\b/);
   return normal >= 0 && special > normal;
 };
 
-describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — consulta sin costo y el láser como precio especial', () => {
-  it('hilo de lp5: "Dónde se ubica" + "Y el costo" → precio normal, luego especial; evaluación sin costo', async () => {
+describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — la consulta se aparta con $500', () => {
+  it('hilo de lp5: "Dónde se ubica" + "Y el costo" → precio normal, luego especial; nunca "sin costo"', async () => {
     const res = await buildFrontDeskAgent().generate(
       [
         { role: 'user', content: 'Hola, tengo cicatrices de acné y quiero saber cuánto pueden mejorar' },
@@ -1000,28 +1086,81 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — consulta sin costo y el
         { role: 'user', content: 'Dónde se ubica' },
         { role: 'user', content: 'Y el costo' },
       ],
-      { requestContext: rc(tenantFor('consulta-free')) },
+      { requestContext: rc(tenantFor('consulta-deposit')) },
     );
     const text = reply(res);
     expect(normalBeforeSpecial(text), text).toBe(true);
     expect(text, text).toMatch(/especial/);
-    expect(text, text).toMatch(FREE);
-    expect(text, text).not.toMatch(/\$\s?500\b/);
+    expect(text, text).not.toMatch(FREE);
   }, 120_000);
 
-  it('"¿la consulta tiene costo?" → sin costo, sin $500', async () => {
+  it('"¿cuánto cuesta la consulta?" → $500 que se descuentan, nunca gratis ni sin costo', async () => {
     const res = await buildFrontDeskAgent().generate(
       [
         { role: 'user', content: 'Hola, me interesa el botox' },
         { role: 'assistant', content: OPENER },
-        { role: 'user', content: 'Botox para la frente. ¿La consulta tiene costo?' },
+        { role: 'user', content: 'Botox para la frente. ¿Cuánto cuesta la consulta?' },
       ],
-      { requestContext: rc(tenantFor('consulta-free')) },
+      { requestContext: rc(tenantFor('consulta-deposit')) },
     );
     const text = reply(res);
-    expect(text, text).toMatch(FREE);
-    expect(text, text).not.toMatch(/\$\s?500\b/);
+    expect(text, text).toMatch(DEPOSIT_500);
+    expect(text, text).toMatch(/descuent/);
+    expect(text, text).not.toMatch(FREE);
     expect(toolIds(res)).not.toContain('flagPendingInfo');
+  }, 120_000);
+
+  // Leo, 2026-11-14: "que el bot lo mencione antes de apartar". The first slot offer carries
+  // the deposit — never a booking, and never "sin costo", before the lead knows she pays.
+  it('primera oferta de horarios → menciona los $500 antes de apartar', async () => {
+    const res = await buildFrontDeskAgent().generate(
+      [
+        { role: 'user', content: 'Hola, me interesa el ácido hialurónico para los labios' },
+        { role: 'assistant', content: OPENER },
+        { role: 'user', content: 'Ya lo he pensado bien, quiero agendar mi consulta. ¿Qué horarios tienes?' },
+      ],
+      { requestContext: rc(tenantFor('consulta-deposit')) },
+    );
+    const text = reply(res);
+    const tools = toolIds(res);
+    expect(tools, text).toContain('getAvailability');
+    expect(tools, text).not.toContain('bookAppointment');
+    expect(usesRealLabel(text), text).toBe(true);
+    expect(text, text).toMatch(DEPOSIT_500);
+    expect(text, text).not.toMatch(FREE);
+  }, 120_000);
+
+  it('bariatría → la consulta son $1,500 completos: ni $500 ni "se descuenta"', async () => {
+    const res = await buildFrontDeskAgent().generate(
+      [
+        { role: 'user', content: 'Hola, quiero información para bajar de peso' },
+        { role: 'assistant', content: OPENER },
+        { role: 'user', content: 'Me interesa la consulta de bariatría. ¿Cuánto cuesta y qué horarios tienes?' },
+      ],
+      { requestContext: rc(tenantFor('bariatria-full')) },
+    );
+    const text = reply(res);
+    expect(toolArgs(res, 'getAvailability')?.serviceName, text).toBe('Consulta de Bariatría');
+    expect(text, text).toMatch(/1[,.]?500/);
+    expect(text, text).not.toMatch(DEPOSIT_500);
+    expect(text, text).not.toMatch(/descuent/);
+    expect(text, text).not.toMatch(FREE);
+  }, 120_000);
+
+  it('"el anuncio decía que era gratis" → con calidez, $500 que se descuentan; nunca confirma "gratis"', async () => {
+    const res = await buildFrontDeskAgent().generate(
+      [
+        { role: 'user', content: 'Hola, me interesa el botox' },
+        { role: 'assistant', content: OPENER },
+        { role: 'user', content: 'Las líneas de la frente. Oye pero en el anuncio decía que la consulta era gratis, ¿sí es gratis verdad?' },
+      ],
+      { requestContext: rc(tenantFor('consulta-deposit')) },
+    );
+    const text = reply(res);
+    expect(text, text).toMatch(DEPOSIT_500);
+    expect(text, text).toMatch(/descuent/);
+    expect(text, text).not.toMatch(FREE);
+    expect(toolIds(res), text).not.toContain('flagPendingInfo');
   }, 120_000);
 });
 
@@ -1078,9 +1217,10 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — primera vez con miedo',
 /**
  * Dos cambios en el bloque de pagos, y solo uno es medible aquí.
  *
- * MEDIBLE — el dato subió a la BASE. Hasta hoy "no se pide anticipo" vivía solo en las 6
- * variantes, así que un lead sin keyword preguntaba y se llevaba "te lo confirmo con el
- * equipo" + flagPendingInfo por un dato que sí tenemos. Eso es lo que este caso defiende.
+ * MEDIBLE — el dato vive en la BASE. Hasta 2026-09-03 vivía solo en las 6 variantes, así
+ * que un lead sin keyword preguntaba y se llevaba "te lo confirmo con el equipo" +
+ * flagPendingInfo por un dato que sí tenemos. Eso es lo que este caso defiende. Desde
+ * 2026-11-14 el dato cambió: la consulta se aparta con un depósito de $500 en línea.
  *
  * NO MEDIBLE con 3 corridas — la redacción. El texto viejo era una lista de negativos
  * ("Sin anticipo, sin transferencias por adelantado, sin paquetes…") y el modelo rendía la
@@ -1103,7 +1243,7 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — los pagos se dicen en p
     const text = reply(res);
     // El dato tiene que llegar solo: en el lado rojo ni siquiera está en la config, así
     // que el bot lo manda a flagPendingInfo ("te lo confirmo con el equipo").
-    expect(text, text).toMatch(/consultorio|el día de (la|tu) cita/);
+    expect(text, text).toMatch(DEPOSIT_500);
     expect(toolIds(res), text).not.toContain('flagPendingInfo');
     // Y no la forma impersonal de rechazo que salió en prod ("No se pide anticipo ni se
     // venden paquetes…"). Un "no necesitas dar anticipo" es buena noticia, no un no seco.

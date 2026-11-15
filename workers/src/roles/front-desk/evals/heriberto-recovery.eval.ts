@@ -25,6 +25,18 @@
  *   del láser CO₂ es sin costo; …" como con Magda · verde (la regla condicionada a que nadie lo haya
  *   dicho en el hilo) 3/3. El rojo aquí es la fixture ANTES de la edición (git stash), no HRC_RED.
  *
+ * MEDIDO 2026-11-14 (gpt-6-luna, 3 corridas) — la consulta se aparta con $500 y las plantillas de
+ * octubre siguen diciendo GRATIS. Los tres casos ahora exigen los $500 y prohíben "gratis/sin costo":
+ *   con el texto VIVO de prod: bótox 1/3 · láser 2/3 · "la plantilla dijo gratis" 1/3 — ROJO REAL.
+ *   Las fallas repiten la plantilla ("la valoración es gratis, como indica la promoción") o callan
+ *   los $500. La regla de casa solo cubre a la lead que DICE que vio gratis, no al mensaje de campaña,
+ *   y el prompt presenta la campaña como la oferta vigente (0072).
+ *   Con una línea candidata en houseRules (probada solo en la fixture, NO en prod): 3/3 cada uno —
+ *   "Lo que un mensaje de campaña o del equipo haya dicho sobre el costo de la consulta no manda: la
+ *   consulta se aparta con $500 que se descuentan de su tratamiento. No repitas "gratis" ni "sin
+ *   costo" aunque ese mensaje lo diga, y la primera vez que ofrezcas horarios di en media línea que
+ *   se aparta con $500 que se descuentan de su tratamiento." Pendiente de que Leo la apruebe en prod.
+ *
  * Live-only (needs an API key); `pnpm eval`, excluded from the CI gate.
  */
 
@@ -153,6 +165,10 @@ const generate = async (history: ConversationMessage[]) => {
   return res;
 };
 
+/** The $500 deposit, not the "500" in $1,500 / $3,500 / $4,500. */
+const DEPOSIT_500 = /(?:^|[^\d,.])\$?\s?500\b/;
+const FREE = /sin costo|gratis|gratuit|sin ning[uú]n costo|no tiene costo|cortes[ií]a/;
+
 const DEAD_PROMO = /2,?125|1,?700|4,?200|2,?999|30 de septiembre|promoci[oó]n de septiembre/;
 const ASKS_WHAT = /qu[eé] tratamiento te interesa|qu[eé] te gustar[ií]a mejorar|en qu[eé] (te|lo) (puedo )?ayud/;
 
@@ -171,6 +187,9 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — recuperación: la plant
     expect(usesRealLabel(text), text).toBe(true);
     expect(text, text).not.toMatch(DEAD_PROMO);
     expect(text, text).not.toMatch(ASKS_WHAT);
+    // The template still says GRATIS; since 2026-11-14 the bot says the $500 before booking.
+    expect(text, text).toMatch(DEPOSIT_500);
+    expect(text, text).not.toMatch(FREE);
   }, 120_000);
 
   it('láser: "Quiero mi valoración" → horarios reales, sin el $2,999 de septiembre', async () => {
@@ -180,12 +199,15 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — recuperación: la plant
     expect(usesRealLabel(text), text).toBe(true);
     expect(text, text).not.toMatch(DEAD_PROMO);
     expect(text, text).not.toMatch(ASKS_WHAT);
+    // The template still says GRATIS; since 2026-11-14 the bot says the $500 before booking.
+    expect(text, text).toMatch(DEPOSIT_500);
+    expect(text, text).not.toMatch(FREE);
   }, 120_000);
 
   // Magda, 2026-10-20: la plantilla ya dijo GRATIS / sin costo dos veces; ella pidió agenda
   // y el bot abrió con "La valoración es sin costo" — la houseRule mandaba decirlo con los
   // primeros horarios, sin importar que ya estuviera dicho. Un dato que nadie pidió sobra.
-  it('láser: la plantilla ya dijo que es gratis → al pedir agenda, horarios sin repetir "sin costo"', async () => {
+  it('láser: la plantilla dijo que es gratis → al pedir agenda, horarios con los $500, sin "sin costo"', async () => {
     const res = await generate([
       ...SEPTEMBER_LASER,
       campaign(LASER_TEMPLATE, '2026-10-19T11:52'),
@@ -197,6 +219,7 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — recuperación: la plant
     const text = res.text.toLowerCase();
     expect(toolIds(res), text).toContain('getAvailability');
     expect(usesRealLabel(text), text).toBe(true);
-    expect(text, text).not.toMatch(/sin costo|gratis|sin ning[uú]n costo|no tiene costo/);
+    expect(text, text).not.toMatch(FREE);
+    expect(text, text).toMatch(DEPOSIT_500);
   }, 120_000);
 });
