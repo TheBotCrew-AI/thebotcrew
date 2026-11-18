@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const ghl = { addContactTags: vi.fn(), createContactTask: vi.fn() };
+const ghl = { addContactTags: vi.fn(), createContactTask: vi.fn(), addContactNote: vi.fn() };
 vi.mock('../../../ghl/client.js', () => ({ GhlClient: vi.fn(() => ghl) }));
 vi.mock('../../../db/queries.js');
 
@@ -44,6 +44,7 @@ beforeEach(() => {
   vi.mocked(q.logBotEvent).mockResolvedValue(undefined);
   ghl.addContactTags.mockResolvedValue(undefined);
   ghl.createContactTask.mockResolvedValue('task1');
+  ghl.addContactNote.mockResolvedValue(undefined);
 });
 
 describe('flagAwaitingHuman', () => {
@@ -76,6 +77,24 @@ describe('flagAwaitingHuman', () => {
     );
   });
 
+  it('leaves the summary as a note on the GHL contact, for the person who picks it up', async () => {
+    await run(ctx('esperando-naty'), { summary: 'Flujo A — Full Color, para su mamá, paga con tarjeta' });
+    expect(ghl.addContactNote).toHaveBeenCalledWith('c1', 'Solicitud para el equipo (bot): Flujo A — Full Color, para su mamá, paga con tarjeta');
+    expect(q.logBotEvent).toHaveBeenCalledWith('client1', 'conv1', 'awaiting_human', expect.objectContaining({ noted: true }));
+  });
+
+  it('writes no note without a summary', async () => {
+    await run(ctx('esperando-naty'), { summary: '   ' });
+    expect(ghl.addContactNote).not.toHaveBeenCalled();
+  });
+
+  it('a failing note write never fails the turn — the status and tag still land', async () => {
+    ghl.addContactNote.mockRejectedValue(new Error('GHL 401'));
+    await expect(run(ctx('esperando-naty'), { summary: 'quiere pagar' })).resolves.toEqual({ ok: true });
+    expect(ghl.addContactTags).toHaveBeenCalledWith('c1', ['esperando-naty']);
+    expect(q.logBotEvent).toHaveBeenCalledWith('client1', 'conv1', 'awaiting_human', expect.objectContaining({ noted: false }));
+  });
+
   it('a failing tag write never fails the turn', async () => {
     ghl.addContactTags.mockRejectedValue(new Error('GHL 500'));
     await expect(run(ctx('esperando-agenda'))).resolves.toEqual({ ok: true });
@@ -99,6 +118,7 @@ describe('flagAwaitingHuman — demo guard', () => {
     expect(res).toEqual({ ok: true });
     expect(q.updateConversationStatus).not.toHaveBeenCalled();
     expect(ghl.addContactTags).not.toHaveBeenCalled();
+    expect(ghl.addContactNote).not.toHaveBeenCalled();
   });
 
   describe('waitlist (a date outside the horizon)', () => {

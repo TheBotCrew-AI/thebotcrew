@@ -182,6 +182,12 @@ export class FakeGhl {
     for (const t of tags) this.tags.add(t);
   }
 
+  readonly notes: string[] = [];
+
+  async addContactNote(_contactId: string, body: string): Promise<void> {
+    this.notes.push(body);
+  }
+
   async removeContactTags(_contactId: string, tags: string[]): Promise<void> {
     for (const t of tags) this.tags.delete(t);
   }

@@ -10,6 +10,8 @@
  *    tenant can name its own smart list and this never collides with `bot-off`.
  *  - `standby` on the conversation — stops follow-ups, but deliberately does NOT
  *    mute the bot.
+ *  - The `summary`, as a NOTE on the GHL contact — the person who picks the tag up
+ *    reads what was asked without scrolling the thread. Best-effort, like the tag.
  *
  * That second point is the whole design. Using `handed_off` here (as this flow first
  * did) mutes the bot permanently AND is the one status `app_reactivate_conversation`
@@ -36,7 +38,9 @@ export const flagAwaitingHumanTool = createTool({
     summary: z
       .string()
       .optional()
-      .describe('Resumen corto de lo que pidió el lead (servicio + preferencia de horario), para el registro interno.'),
+      .describe(
+        'Resumen corto de lo que pidió el lead (servicio + preferencia de horario). Queda como nota en el contacto de GHL: es lo que lee la persona que lo atiende.',
+      ),
     waitlistDate: z
       .string()
       .optional()
@@ -73,6 +77,17 @@ export const flagAwaitingHumanTool = createTool({
       }
     }
 
+    let noted = false;
+    const note = summary?.trim();
+    if (note) {
+      try {
+        await new GhlClient(tenant.tenantId).addContactNote(turn.ghlContactId, `Solicitud para el equipo (bot): ${note}`);
+        noted = true;
+      } catch (e) {
+        console.error('[flagAwaitingHuman] note write failed:', e instanceof Error ? e.message : String(e));
+      }
+    }
+
     // Waitlist: the tag is the state, the task is the dated reminder — due the day the
     // requested date enters the booking window. Best-effort like the tag: the lead is
     // already noted (status + event), a failed task write is logged, not surfaced.
@@ -100,6 +115,7 @@ export const flagAwaitingHumanTool = createTool({
     await logBotEvent(tenant.clientId, turn.ghlConversationId, 'awaiting_human', {
       tag: tag ?? null,
       summary: summary?.slice(0, 300) ?? null,
+      noted,
       service: config.businessName,
       ...(waitlist ? { waitlist } : {}),
     });

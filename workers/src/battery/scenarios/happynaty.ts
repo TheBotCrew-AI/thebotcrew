@@ -1,16 +1,15 @@
 /**
- * HappyNatyNat — the showcase battery for the Full Color ads.
+ * HappyNatyNat — the showcase battery for the Christmas campaign (WhatsApp).
  *
- * One lead per ad (each opens with that ad's preset phrase, so it lands on its variant the way
- * prod pins it) plus the two objections the ad brief expects most. The goal is always the same:
- * the free 30-minute Meet call with Nat, on a Tuesday.
+ * One lead per flow (each opens with that ad's preset phrase, so it lands on its variant the way
+ * prod pins it) plus an English one. The bot never books: every scenario ends when the lead is
+ * handed to Nat (flagAwaitingHuman), who sends the payment details.
  */
 
 import { happyNatyTenant } from '../../roles/front-desk/evals/fixtures.js';
 import type { TenantScenarios } from '../scenario.js';
 
-const GOAL = `Tu objetivo es terminar con tu llamada con Nat agendada. Cuando te ofrezcan horarios, eliges uno.
-Si te piden tu nombre, lo das. Cuando te la confirmen, agradeces y terminas.`;
+const END = { toolCalled: ['flagAwaitingHuman'] };
 
 export const happyNaty: TenantScenarios = {
   slug: 'happynaty',
@@ -19,121 +18,69 @@ export const happyNaty: TenantScenarios = {
   assistantName: 'HappyNatyNat',
   scenarios: [
     {
-      id: 'p2b-misma-blusa',
-      title: 'Presentación — la misma blusa en dos colores',
-      shows: 'No conocía a Nat. Primero le explica por qué pasa y le pregunta por su experiencia; la llamada llega cuando ya le interesó.',
-      lead: {
-        name: 'Daniela',
-        channel: 'instagram',
-        persona: `Tienes 29 años, vives en Tijuana. Te salió un anuncio de una blusa en dos colores y te dio curiosidad.
-Tienes una blusa verde que te encantó en la tienda y nunca te pones porque "no sabes qué tiene".
-No sabías que existía el análisis de color. Contestas corto, como en Instagram. Si te explican algo interesante, te emocionas.
-${GOAL}`,
-      },
-      opener: '¿Por qué la misma blusa se ve distinta según el color?',
-      promptVariant: 'p2b',
-      maxTurns: 9,
-      endWhen: { toolCalled: ['bookAppointment'] },
-    },
-    {
-      id: 'p4-tinte',
-      title: 'Presentación — el tinte que la apagó',
-      shows: 'Ya tuvo un tinte que no le quedó. Al llegar a la oferta, la guía 3 en 1 se conecta con su colorista.',
-      lead: {
-        name: 'Karla',
-        phone: '+526642223344',
-        channel: 'whatsapp',
-        persona: `Tienes 41 años, vives en Tijuana. Hace un año te pusiste un rubio cenizo y todos te preguntaban si estabas enferma.
-Quieres volver a cambiar de color pero te da miedo equivocarte otra vez. Vas con la misma colorista de siempre.
-En algún momento preguntas cuánto cuesta.
-${GOAL}`,
-      },
-      opener: '¿Qué color de tinte me favorece?',
-      promptVariant: 'p4',
-      maxTurns: 9,
-      endWhen: { toolCalled: ['bookAppointment'] },
-    },
-    {
-      id: 'p8-labiales',
-      title: 'Presentación — el cajón de labiales',
-      shows: 'Ya sabe que compra a prueba y error. Un mensaje de valor y va directo a la llamada.',
-      lead: {
-        name: 'Fernanda',
-        channel: 'facebook',
-        persona: `Tienes 35 años, vives en Tijuana. Tienes un cajón lleno de labiales que no usas.
-Lo que más quieres resolver es el maquillaje. Eres práctica: si te convence, agendas rápido.
-${GOAL}`,
-      },
-      opener: '¿Cómo puedo conocer mis colores?',
-      promptVariant: 'p8',
-      maxTurns: 8,
-      endWhen: { toolCalled: ['bookAppointment'] },
-    },
-    {
-      id: 'c1-filtros',
-      title: 'Cierre — ya probó filtros y apps',
-      shows: 'Llega con más intención: la oferta va en el primer mensaje y la llamada en el segundo.',
-      lead: {
-        name: 'Alejandra',
-        channel: 'instagram',
-        persona: `Tienes 33 años, vives en Tijuana. Probaste dos apps de colorimetría: una te dijo otoño y otra invierno.
-Desconfías de las opciones baratas y quieres algo hecho en persona. Preguntas si es presencial.
-${GOAL}`,
-      },
-      opener: 'Quiero saber mis colores reales, sin filtro',
-      promptVariant: 'c1',
-      maxTurns: 8,
-      endWhen: { toolCalled: ['bookAppointment'] },
-    },
-    {
-      id: 'c2-estacion',
-      title: 'Cierre — "ya sé que soy primavera"',
-      shows: 'Ya le dijeron su estación. Se valida lo que sabe, sin corregirla, y se explica la combinación de 3.',
+      id: 'regalo-mama-colores',
+      title: 'Certificado de regalo — para su mamá',
+      shows: 'Pregunta para quién es, recomienda una o dos experiencias con precio, pide forma de pago y nombres, y se la pasa a Nat.',
       lead: {
         name: 'Paola',
-        phone: '+526645556677',
+        phone: '+526641112233',
         channel: 'whatsapp',
-        persona: `Tienes 38 años, vives en Tijuana. Hace años una amiga te dijo que eres primavera, pero sigues sin atinarle a lo que compras.
-Mandas una selfie y preguntas qué colores te quedan (escribe la foto como: "[Foto que mandó: selfie de una mujer de piel clara con pecas y cabello cobrizo, luz de ventana]").
-${GOAL}`,
+        persona: `Tienes 34 años, vives en Tijuana. Quieres regalarle algo especial a tu mamá en Navidad; a ella le encanta arreglarse pero nunca sabe qué colores usar.
+Contestas corto, como en WhatsApp. Eliges una de las opciones que te recomienden y pagas con transferencia. Si te piden nombres, tú eres Paola Méndez y tu mamá Laura Ríos.
+Cuando te digan que Nat te escribe, agradeces y terminas.`,
       },
-      opener: '¿Cuál es mi combinación de colores?',
-      promptVariant: 'c2',
+      opener: 'Hola Naty, quiero info de los certificados de regalo 🎁',
+      promptVariant: 'regalo',
       maxTurns: 9,
-      endWhen: { toolCalled: ['bookAppointment'] },
+      endWhen: END,
     },
     {
-      id: 'c3-comparando-caro',
-      title: 'Cierre — comparando opciones, "está caro"',
-      shows: 'Pidió ver todo lo que incluye. Recibe la lista completa, el precio cuando lo pide, y la objeción de precio se resuelve sin descuentos.',
+      id: 'holiday-posada',
+      title: 'Holiday Ready — la posada de la oficina',
+      shows: 'Pregunta el evento y la fecha, explica qué incluye y el precio, pregunta en línea o presencial y se la pasa a Nat.',
       lead: {
-        name: 'Mónica',
-        phone: '+526646667788',
+        name: 'Fernanda',
+        phone: '+526642223344',
         channel: 'whatsapp',
-        persona: `Tienes 45 años, vives en Tijuana. Estás comparando con otra asesora que cobra $2,500 por una sesión con foto.
-Preguntas el precio y dices que está caro. Si te explican bien la diferencia, aceptas la llamada.
-${GOAL}`,
+        persona: `Tienes 28 años, vives en Tijuana. La posada de tu oficina es el 12 de diciembre y no sabes qué ponerte.
+Contestas corto. Prefieres hacerla en línea. Cuando te digan que Nat te escribe, agradeces y terminas.`,
       },
-      opener: 'Quiero ver todo lo que incluye la sesión',
-      promptVariant: 'c3',
-      maxTurns: 10,
-      endWhen: { toolCalled: ['bookAppointment'] },
+      opener: 'Hola Naty, quiero info de Holiday Ready ✨',
+      promptVariant: 'holiday',
+      maxTurns: 7,
+      endWhen: END,
     },
     {
-      id: 'c3-san-diego-ingles',
-      title: 'Cierre — de San Diego, en inglés',
-      shows: 'Escribe en inglés desde San Diego: le contesta en inglés y la agenda igual (misma región).',
+      id: 'signature-trabajo',
+      title: 'Signature Style — un cambio de imagen para el trabajo',
+      shows: 'Pregunta qué quiere lograr, explica el programa y el precio, y cuando le interesa se la pasa a Nat para agendar.',
       lead: {
-        name: 'Jessica',
-        channel: 'instagram',
-        persona: `You are 31, you live in San Diego and cross to Tijuana often. You only write in English.
-You want to know what's included and whether it's in person.
-Your goal is to book the call with Nat. When offered times, pick one. Give your name if asked. Say thanks when confirmed.`,
+        name: 'Gabriela',
+        phone: '+526643334455',
+        channel: 'whatsapp',
+        persona: `Tienes 41 años, vives en Tijuana. Te acaban de ascender a gerente y sientes que tu imagen no va con tu puesto.
+Preguntas cuánto cuesta. Te interesa. Prefieres empezar con una llamada. Cuando te digan que Nat te escribe, agradeces y terminas.`,
       },
-      opener: 'Hi! I want to see everything the session includes',
-      promptVariant: 'c3',
+      opener: 'SIGNATURE',
+      promptVariant: 'signature',
       maxTurns: 8,
-      endWhen: { toolCalled: ['bookAppointment'] },
+      endWhen: END,
+    },
+    {
+      id: 'regalo-ingles',
+      title: 'Certificado de regalo — en inglés',
+      shows: 'Escribe en inglés: todo el flujo va en inglés, también precios y lo que incluye.',
+      lead: {
+        name: 'Michael',
+        phone: '+16195550142',
+        channel: 'whatsapp',
+        persona: `You are 38, you live in San Diego. You want a Christmas gift for your wife; she'd love to know which colors suit her. You only write in English.
+Pick one of the options offered, pay by card. If asked for names: you are Michael Ross, she is Ana Ross. Say thanks when they tell you Nat will write.`,
+      },
+      opener: "Hi Naty, I'd like info on the gift certificates 🎁",
+      promptVariant: 'regalo',
+      maxTurns: 9,
+      endWhen: END,
     },
   ],
 };

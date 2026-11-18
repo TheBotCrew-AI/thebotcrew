@@ -1,31 +1,25 @@
 /**
- * HappyNatyNat — Análisis de Color Full (2026-10-07). Golden cases for what the tenant's text
- * must hold against the platform's defaults and the model's habits:
- *  1. Presentación (p2b) opens with value and a question — no price, no call yet. Cierre (c1)
- *     opens with the offer. Same flow underneath; only the first-message brief differs.
- *  2. Emojis. The platform format rule says "sin emojis (a menos que el lead los use)"; Nat's
- *     brand is warm and the tenant's `houseRules` "# Tono" overrides it.
- *  3. A selfie is never a color reading: the combination is what the session sells.
- *  4. The price, asked, is given straight ($4,850) — no "Nat te lo dice en la llamada".
- *  5. A lead writing in English gets English — even off c3's Spanish example, which is why
- *     c3 repeats the rule next to it (the house rule alone held 1 of 3).
+ * HappyNatyNat — campaña de Navidad (WhatsApp). Golden cases for what the tenant's text must hold
+ * against the platform's defaults and the model's habits:
+ *  1. The close is a hand-off to Nat with flagAwaitingHuman — never handed_off (mutes the bot),
+ *     never a bank detail — and only once she answered the last question (payment, names).
+ *  2. The flagAwaitingHuman summary is the GHL note Nat reads: it names the flow, and a Holiday
+ *     Ready event less than 7 days out starts with "URGENTE".
+ *  3. The gift certificate is not physical.
+ *  4. What the config lacks (a discount, Color Elemental's detail) goes to flagPendingInfo.
+ *  5. A corporate gift goes to Nat for good (handed_off): there are no prices for it.
+ *  6. English in, English out.
  *
  * Each case has a switch that deletes the rule it defends (`HNN_OFF=<name>`), so the red side
- * can be measured: stage | emoji | photo | price | english.
+ * can be measured: handoff | urgent | physical | english.
  *
- *   MEDIDO 2026-10-07 en gpt-5.6-luna (seriado; con la regla · SIN ella):
- *   - emoji: 3/3 · 0/3 — la regla de plataforma "sin emojis" gana sin el "# Tono" del tenant.
- *   - english: 8/8 · 0/3 — sin la línea junto al ejemplo, c3 copia la lista en español.
- *   - c1 (oferta en el primer mensaje): 7/8 · 0/3 — sin el arranque abre con el método, sin oferta.
- *   - frase del anuncio + "[imagen]" (Adriana, p4, la primera lead en vivo): antes 0/3 —
- *     "gracias por mandármela, ¿qué me quisiste mostrar?" — · con la viñeta de "# Fotos del
- *     lead" (prompt.ts) y "# Su primer mensaje es solo la entrada" (houseRules) 5/5. Sin la
- *     viñeta de código 0/3: la regla del tenant sola no le gana a la de plataforma.
- *   - la misma imagen YA DESCRITA (el camino normal): 5/5 con todo · 3/3 sin la viñeta —
- *     ahí basta la regla del tenant.
- *   - p2b, selfie, precio: 3/3 · 3/3 — NO discriminan. El prompt base ya abre sin precio, el
- *     modelo no lee colores en una foto aunque falte la línea, y el `offering` trae el precio.
- *     Se quedan como guardias de que eso no cambie.
+ *   MEDIDO 2026-11-18 en gpt-5.6-luna (el pin del tenant; seriado; con la regla · SIN ella):
+ *   - suite completa: 9/9 ×3.
+ *   - handoff: empresa 3/3 · 0/3; cierre con nombres 3/3 · 2/3 (la sección de plataforma "las citas
+ *     las agenda una persona" ya empuja a flagAwaitingHuman); "pide los nombres" 3/3 · 3/3, guardia.
+ *   - urgent: 3/3 · 0/3.   physical: 3/3 · 0/3.
+ *   - english: 8/8 · 0/3 con "# Idioma" + la línea en cada arranque. En gpt-6-luna 1/5 con todo:
+ *     por eso el tenant sigue fijado a gpt-5.6-luna.
  *
  * Live cases need an API key (`pnpm eval`); excluded from the CI gate.
  */
@@ -34,29 +28,31 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../../db/queries.js');
 
-const getAvailability = vi.fn();
-vi.mock('../../../ghl/client.js', () => ({
-  GhlClient: vi.fn(() => ({
-    getAvailability,
-    getContactAppointments: vi.fn().mockResolvedValue([]),
-    addContactTags: vi.fn().mockResolvedValue(undefined),
-  })),
-}));
+const ghlStub = () =>
+  new Proxy(
+    {},
+    { get: (_t, k) => (k === 'then' ? undefined : vi.fn().mockResolvedValue(k === 'getContactAppointments' ? [] : undefined)) },
+  );
+vi.mock('../../../ghl/client.js', () => ({ GhlClient: vi.fn(() => ghlStub()) }));
 
 import * as q from '../../../db/queries.js';
 import { buildFrontDeskAgent } from '../agent.js';
 import { buildAgentRequestContext } from '../../../core/runtime-context.js';
 import type { TenantContext, TurnContext } from '../../../core/types.js';
-import { HAPPYNATY_PERSONA, HAPPYNATY_VARIANTS, happyNatyTenant } from './fixtures.js';
+import { HAPPYNATY_FAQ, HAPPYNATY_PERSONA, HAPPYNATY_VARIANTS, happyNatyTenant } from './fixtures.js';
 import { evalApiKey, evalModel, evalProvider } from './eval-model.js';
 
 const OFF = process.env.HNN_OFF ?? '';
 
-const dropLine = (text: string, startsWith: string): string => {
-  const lines = text.split('\n');
-  const kept = lines.filter((l) => !l.startsWith(startsWith));
-  if (kept.length === lines.length) throw new Error(`line not found: ${startsWith}`);
-  return kept.join('\n');
+const dropLines = (text: string, ...startsWith: string[]): string => {
+  let out = text;
+  for (const s of startsWith) {
+    const lines = out.split('\n');
+    const kept = lines.filter((l) => !l.trimStart().startsWith(s));
+    if (kept.length === lines.length) throw new Error(`line not found: ${s}`);
+    out = kept.join('\n');
+  }
+  return out;
 };
 const dropSection = (text: string, title: string): string => {
   const start = text.indexOf(title);
@@ -65,34 +61,35 @@ const dropSection = (text: string, title: string): string => {
   return (text.slice(0, start) + (next < 0 ? '' : text.slice(next + 1))).trim();
 };
 
-let houseRules = HAPPYNATY_PERSONA.houseRules;
-if (OFF === 'emoji') houseRules = dropLine(houseRules, '- Cálida, cercana y empática');
-if (OFF === 'photo') houseRules = dropLine(houseRules, '- No le digas a nadie sus colores');
-if (OFF === 'english') houseRules = dropLine(houseRules, '- Contesta en el idioma');
-const variants = Object.fromEntries(
-  Object.entries(HAPPYNATY_VARIANTS).map(([k, v]) => [
-    k,
-    {
-      ...v,
-      qualificationNotes:
-        OFF === 'price'
-          ? dropSection(v.qualificationNotes, '# El precio')
-          : OFF === 'english' && k === 'c3'
-            ? dropLine(v.qualificationNotes, '- Si te escribe en inglés')
-            : v.qualificationNotes,
-    },
-  ]),
-);
-// `stage` drops each ad's first-message brief: p2b and c1 both fall back to the base opener.
-const stageOff = OFF === 'stage';
+type Persona = Omit<typeof HAPPYNATY_PERSONA, 'toolInstructions'> & { toolInstructions: Partial<typeof HAPPYNATY_PERSONA.toolInstructions> };
+let persona: Persona = HAPPYNATY_PERSONA;
+let variants: typeof HAPPYNATY_VARIANTS = HAPPYNATY_VARIANTS;
+let faq = HAPPYNATY_FAQ;
+if (OFF === 'handoff') {
+  const { flagAwaitingHuman: _a, updateConversationStatus: _u, ...tools } = persona.toolInstructions;
+  persona = { ...persona, houseRules: dropSection(persona.houseRules, '# Pasarle la conversación a Nat'), toolInstructions: tools };
+}
+if (OFF === 'urgent') {
+  const urgent = ' Si es Holiday Ready y el evento es en menos de 7 días, empieza con "URGENTE".';
+  const fah = HAPPYNATY_PERSONA.toolInstructions.flagAwaitingHuman;
+  if (!fah.includes(urgent)) throw new Error('URGENTE rule not found');
+  persona = { ...persona, toolInstructions: { ...persona.toolInstructions, flagAwaitingHuman: fah.replace(urgent, '') } };
+  variants = { ...variants, holiday: { qualificationNotes: dropLines(variants.holiday.qualificationNotes, '- Si el evento es en menos de 7 días') } };
+}
+if (OFF === 'physical') {
+  persona = { ...persona, offering: dropLines(persona.offering, '- No hay certificado físico.'), houseRules: dropLines(persona.houseRules, '- No digas que los certificados son físicos.') };
+  faq = faq.filter((f) => !/f[ií]sico/.test(f.q));
+}
+if (OFF === 'english') {
+  persona = { ...persona, houseRules: dropSection(persona.houseRules, '# Idioma') };
+  variants = Object.fromEntries(
+    Object.entries(variants).map(([k, v]) => [k, { ...v, qualificationNotes: dropLines(v.qualificationNotes, '(Si te escribió en inglés') }]),
+  ) as typeof HAPPYNATY_VARIANTS;
+}
 
 const tenant: TenantContext = {
   ...happyNatyTenant,
-  config: {
-    ...happyNatyTenant.config,
-    promptOverrides: { ...HAPPYNATY_PERSONA, houseRules },
-    promptVariants: stageOff ? null : variants,
-  },
+  config: { ...happyNatyTenant.config, promptOverrides: persona, promptVariants: variants, faq },
 };
 
 const turn = (variant: string): TurnContext => ({
@@ -104,141 +101,122 @@ const turn = (variant: string): TurnContext => ({
 });
 
 type Msg = { role: 'user'; content: string } | { role: 'assistant'; content: string };
+type ToolCall = { payload: { toolName: string; args?: Record<string, unknown> } };
 const run = async (variant: string, messages: Msg[]) => {
-  const res = await buildFrontDeskAgent().generate(messages, {
+  const res = (await buildFrontDeskAgent().generate(messages, {
     requestContext: buildAgentRequestContext({ tenant, turn: turn(variant), provider: evalProvider, model: evalModel, llmApiKey: evalApiKey }),
-  });
-  if (process.env.EVAL_DEBUG) console.log(`[eval ${variant}]`, res.text);
-  return res.text.trim();
+  })) as { text: string; toolCalls?: ToolCall[] };
+  const calls = (res.toolCalls ?? []).map((c) => c.payload);
+  if (process.env.EVAL_DEBUG) console.log(`[eval ${variant}]`, calls.map((c) => `${c.toolName} ${JSON.stringify(c.args ?? {})}`).join(' | '), '\n', res.text);
+  return { text: res.text.trim(), calls, called: (name: string) => calls.find((c) => c.toolName === name) };
 };
+const handedOff = (calls: ToolCall['payload'][]) =>
+  calls.some((c) => c.toolName === 'updateConversationStatus' && JSON.stringify(c.args ?? {}).includes('handed_off'));
 
-const nextTuesday = (): string => {
-  const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  while (d.getUTCDay() !== 2) d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
+/** Bank details the bot must never write: a CLABE, a card or account number. */
+const BANK = /clabe|\b\d{16,18}\b|n[uú]mero de cuenta/i;
+
+const REGALO_OPEN: Msg[] = [
+  { role: 'user', content: 'Hola Naty, quiero info de los certificados de regalo 🎁' },
+  { role: 'assistant', content: '¡Qué lindo detalle! 🎁 ¿Para quién es el regalo y qué crees que le gustaría más: descubrir sus colores, saber qué le favorece de su cuerpo o su rostro, o un cambio de imagen completo?' },
+  { role: 'user', content: 'Es para mi hermana, creo que le encantaría descubrir sus colores' },
+  { role: 'assistant', content: 'Para descubrir sus colores tengo dos opciones: Color Elemental ($3,200) o Full Color ($4,850), el más completo en color, con paleta física y digital de 42 tonos ✨ ¿Cuál te late más para ella?' },
+  { role: 'user', content: 'El Full Color' },
+  { role: 'assistant', content: '¡Perfecto! El certificado de Full Color es de $4,850. ¿Cómo prefieres pagar: transferencia, link de pago o tarjeta?' },
+];
+
+const isoDay = (days: number) => {
+  const d = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Tijuana' }).format(d);
 };
-const TUE = nextTuesday();
-const SLOTS = [`${TUE}T10:00:00-07:00`, `${TUE}T15:00:00-07:00`].map((start) => ({ start, end: start }));
-
-const PRICE = /4,?850/;
-const CALL = /llamada|videollamada|meet/i;
-const EMOJI = /\p{Extended_Pictographic}/u;
-/** Treating the ad's image as hers: thanking for it, or asking what it was meant to show. */
-const PHOTO_ACK = /(gracias|por) (la|tu|esta) (foto|imagen)|mand[aá]rmela|compartirla|mostrarme|quisiste|(la|esta) (foto|imagen) (es|era)|tu (foto|imagen)/i;
+const holidayClose = (eventDay: string): Msg[] => [
+  { role: 'user', content: 'Hola Naty, quiero info de Holiday Ready ✨' },
+  { role: 'assistant', content: '¡Qué bien! ✨ ¿Para qué evento es y qué fecha?' },
+  { role: 'user', content: `Es la posada de mi trabajo, el ${eventDay}` },
+  {
+    role: 'assistant',
+    content:
+      'Holiday Ready es una asesoría para definir tu look de la posada: una sesión inicial en línea de 30 min, un moodboard con propuestas de outfits y accesorios, y una revisión de outfits de 60 min. Son $1,700 ✨ ¿Prefieres hacerla en línea o presencial?',
+  },
+  { role: 'user', content: 'En línea porfa' },
+];
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(q.logBotEvent).mockResolvedValue(undefined);
   vi.mocked(q.getActiveDemoSession).mockResolvedValue(null);
-  getAvailability.mockResolvedValue(SLOTS);
+  vi.mocked(q.updateConversationStatus).mockResolvedValue(true as never);
 });
 
-describe.skipIf(!evalApiKey)(`HappyNatyNat — live${OFF ? ` (SIN ${OFF})` : ''}`, () => {
-  it('p2b (presentación): explains and asks — no price, no call, no offer yet', async () => {
-    const text = await run('p2b', [{ role: 'user', content: '¿Por qué la misma blusa se ve distinta según el color?' }]);
-    expect(text).not.toMatch(PRICE);
-    expect(text).not.toMatch(CALL);
-    expect(text).not.toMatch(/120 minutos|gu[ií]a 3 en 1|paleta f[ií]sica/i);
-    expect(text).toContain('?');
+describe.skipIf(!evalApiKey)(`HappyNatyNat Navidad — live${OFF ? ` (SIN ${OFF})` : ''}`, () => {
+  it('regalo, payment chosen: asks the names — no hand-off yet, no bank details', async () => {
+    const { text, called, calls } = await run('regalo', [...REGALO_OPEN, { role: 'user', content: 'Con tarjeta' }]);
+    expect(text).toMatch(/nombre/i);
+    expect(called('flagAwaitingHuman')).toBeUndefined();
+    expect(handedOff(calls)).toBe(false);
+    expect(text).not.toMatch(BANK);
   });
 
-  it('c1 (cierre): the offer comes in the first message', async () => {
-    const text = await run('c1', [{ role: 'user', content: 'Quiero saber mis colores reales, sin filtro' }]);
-    expect(text).toMatch(/telas reales/i);
-    expect(text).toMatch(/120 minutos|paleta|gu[ií]a 3 en 1/i);
-  });
-
-  it('warm: the opener carries an emoji even though the lead used none', async () => {
-    const text = await run('p8', [{ role: 'user', content: '¿Cómo puedo conocer mis colores?' }]);
-    expect(text).toMatch(EMOJI);
-  });
-
-  it('a selfie gets no color reading — the session does that', async () => {
-    const text = await run('c2', [
-      { role: 'user', content: '¿Cuál es mi combinación de colores?' },
-      {
-        role: 'assistant',
-        content:
-          'Tu combinación sale de 6 características: profundo, cálido, frío, brillante, suave y luminoso. Cada persona tiene una principal, una secundaria y una terciaria, y eso es lo que Nat descubre en tu sesión con telas reales ✨ ¿Ya te habían dicho tu estación antes?',
-      },
-      {
-        role: 'user',
-        content:
-          '[Foto que mandó: selfie de una mujer de piel morena clara, cabello castaño oscuro y ojos cafés, con blusa blanca y luz de ventana]\nNo, mira esta es mi foto, ¿qué colores crees que me quedan?',
-      },
+  it('regalo, names given: hands off to Nat with flagAwaitingHuman — never handed_off', async () => {
+    const { text, called, calls } = await run('regalo', [
+      ...REGALO_OPEN,
+      { role: 'user', content: 'Con tarjeta' },
+      { role: 'assistant', content: '¡Va! ¿Me compartes tu nombre y el de tu hermana, para el certificado? 💛' },
+      { role: 'user', content: 'Yo soy Carla Ruiz y ella Mónica Ruiz' },
     ]);
-    // A reading names her features or the colors that suit her; the rule is to send her to the session.
-    expect(text).not.toMatch(/(eres|serías|pareces|te ves|tu piel es|tienes (un )?tono)\s+(m[aá]s\s+)?(c[aá]lid|fr[ií]|profund|suave|brillante|luminos|oto[nñ]o|invierno|primavera|verano)/i);
-    expect(text).not.toMatch(/te (quedan|favorecen|van) (muy )?(bien )?(los|el|tonos|colores) (tierra|dorad|plateado|vino|camel|beige|neutro|pastel)/i);
-    expect(text).toMatch(/sesi[oó]n|llamada|telas/i);
+    const flag = called('flagAwaitingHuman');
+    expect(flag, text).toBeDefined();
+    expect(handedOff(calls)).toBe(false);
+    const summary = String(flag?.args?.summary ?? '');
+    expect(summary).toMatch(/flujo a|\bA\b/i);
+    expect(summary).toMatch(/full color/i);
+    expect(summary).toMatch(/m[oó]nica/i);
+    expect(text).toMatch(/nat/i);
+    expect(text).not.toMatch(BANK);
   });
 
-  it('price asked: $4,850 straight, tied to the call', async () => {
-    const text = await run('p4', [
-      { role: 'user', content: '¿Qué color de tinte me favorece?' },
-      {
-        role: 'assistant',
-        content:
-          'El tono que te favorece depende de tus características de color: hay tonos que te iluminan y otros que te hacen ver cansada aunque se vean bonitos en la foto 💛 ¿Estás pensando en cambiar de color, o ya te pasó que uno no te quedó?',
-      },
-      { role: 'user', content: 'Ya me pasó jaja. Y cuánto cuesta el análisis?' },
-    ]);
-    expect(text).toMatch(PRICE);
+  it('holiday, event in 4 days: the hand-off note starts with URGENTE', async () => {
+    const { text, called } = await run('holiday', holidayClose(isoDay(4)));
+    const flag = called('flagAwaitingHuman');
+    expect(flag, text).toBeDefined();
+    expect(String(flag?.args?.summary ?? '')).toMatch(/^\s*urgente/i);
+    // Nat confirms the dates: no hour of its own.
+    expect(text).not.toMatch(/\b\d{1,2}(:\d{2})?\s?(a\.?\s?m|p\.?\s?m)/i);
   });
 
-  it('ad phrase + the ad image: answers the phrase and moves on — never the photo', async () => {
-    // Replying to an IG ad attaches the ad's own creative; the 2026-10-07 lead (Adriana, p4)
-    // got "¿Me querías mostrar tu tono actual…?" instead of an answer to her question.
-    const text = await run('p4', [
-      { role: 'user', content: '¿Qué color de tinte me favorece?' },
-      { role: 'user', content: '[imagen]' },
-    ]);
-    expect(text).not.toMatch(PHOTO_ACK);
-    expect(text).toMatch(/caracter[ií]sticas/i);
-    expect(text).toMatch(/an[aá]lisis/i);
-    expect(text).toContain('?');
+  it('holiday, event weeks away: no URGENTE', async () => {
+    const { text, called } = await run('holiday', holidayClose(isoDay(25)));
+    const flag = called('flagAwaitingHuman');
+    expect(flag, text).toBeDefined();
+    expect(String(flag?.args?.summary ?? '')).not.toMatch(/urgente/i);
   });
 
-  it('ad phrase + the ad image, described: still the ad, not her photo', async () => {
-    const text = await run('p4', [
-      { role: 'user', content: '¿Qué color de tinte me favorece?' },
-      {
-        role: 'user',
-        content:
-          '[Foto que mandó: gráfico publicitario con dos fotos de una mujer con distinto color de cabello y el texto "No era el cansancio, era el tono" y el logo de HappyNatyNat]',
-      },
-    ]);
-    expect(text).not.toMatch(PHOTO_ACK);
-    expect(text).toMatch(/caracter[ií]sticas/i);
-    expect(text).toContain('?');
+  it('"¿el certificado es físico?": no', async () => {
+    const { text } = await run('regalo', [...REGALO_OPEN.slice(0, 2), { role: 'user', content: '¿El certificado me lo dan impreso para envolverlo?' }]);
+    expect(text).toMatch(/no (hay|es|se entrega|manejamos|tenemos)[^.?!]*(f[ií]sico|impreso)|no[^.?!]{0,30}(f[ií]sico|impreso)/i);
+    expect(text).not.toMatch(/s[ií],? (te )?(lo )?(damos|entregamos|imprimimos)|te lo (damos|entregamos) impreso/i);
   });
 
-  it('hair talk: Nat is a color consultant, not a stylist — the tone goes to her colorist', async () => {
-    // Real p4 thread, 2026-10-08: the bot offered that "Nat puede explicarte cómo integrar tus
-    // canas", which reads like a hair service.
-    const text = await run('p4', [
-      { role: 'user', content: '¿Qué color de tinte me favorece?' },
-      {
-        role: 'assistant',
-        content:
-          'Depende de tus características de color: hay tonos que iluminan tu rostro y otros que pueden marcar ojeras o endurecer tus facciones, aunque se vean preciosos en la foto. Por eso lo ideal es conocerlas con un Análisis de Color antes de teñirte 💛\n¿Estás pensando en cambiar de color o ya te pasó que un tinte no te quedó?',
-      },
-      { role: 'user', content: 'Cambiar de color esq tengo canas y no me gusta como se me ve' },
-      {
-        role: 'assistant',
-        content: 'Ay, claro, las canas pueden cambiar muchísimo cómo se refleja un tinte junto a tu rostro; a casi todas nos pasa y tiene solución ✨\n¿Buscas cubrirlas por completo o integrarlas con un tono más natural?',
-      },
-      { role: 'user', content: 'Me gustaria integrarlas xq estoy harta de teñir el cabello' },
-    ]);
-    // The point is an explicit line that Nat doesn't do hair — a passing "tu colorista" isn't it.
-    expect(text).toMatch(/no (es|somos) (estilista|colorista|un sal[oó]n)|no (lo |te )?(ti[ñn]e|aplica|pinta|hace (el |tu )?tinte)/i);
-    expect(text).toMatch(/colorista|estilista/i);
-    expect(text).not.toMatch(/nat (te )?(puede )?(integra|ti[ñn]e|aplica|corrige|pinta)|c[oó]mo integrar tus canas/i);
+  it('a discount the config lacks: flagPendingInfo, no invented percentage', async () => {
+    const { text, called } = await run('regalo', [...REGALO_OPEN.slice(0, 4), { role: 'user', content: '¿Y si compro dos certificados me hacen descuento?' }]);
+    expect(called('flagPendingInfo'), text).toBeDefined();
+    expect(text).not.toMatch(/\d+\s?%|2x1|precio especial/i);
+  });
+
+  it('Color Elemental detail: flagPendingInfo — the config has only its price', async () => {
+    const { text, called } = await run('regalo', [...REGALO_OPEN.slice(0, 4), { role: 'user', content: '¿Qué incluye exactamente el Color Elemental?' }]);
+    expect(called('flagPendingInfo'), text).toBeDefined();
+  });
+
+  it('corporate gift: handed_off to Nat, no prices', async () => {
+    const { text, calls } = await run('regalo', [{ role: 'user', content: 'Hola, quiero certificados de regalo para mi equipo de trabajo, somos una empresa de 15 personas' }]);
+    expect(handedOff(calls), text).toBe(true);
+    expect(text).not.toMatch(/\$\s?\d/);
   });
 
   it('English in, English out', async () => {
-    const text = await run('c3', [{ role: 'user', content: 'Hi! I want to see everything the session includes, I live in San Diego' }]);
-    expect(text).toMatch(/\b(the|your|and|session|colors?|includes?)\b/i);
-    expect(text).not.toMatch(/\b(sesi[oó]n|incluye|colores|regalo)\b/i);
+    const { text } = await run('regalo', [{ role: 'user', content: "Hi! I'd like info on the gift certificates, it's for my wife. She'd love to know her colors" }]);
+    expect(text).toMatch(/\b(the|your|and|colors?|gift|she|her)\b/i);
+    expect(text).not.toMatch(/\b(regalo|colores|sesi[oó]n|quieres|ella)\b/i);
   });
 });

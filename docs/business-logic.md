@@ -1021,10 +1021,14 @@ request and hands off** instead of booking:
    with no day, no hour, and no promised response time.
 3. Call `updateConversationStatus('handed_off')` as the last step of the turn.
 
-That is the `flagAwaitingHuman` tool, and it does three things: sets `awaiting_human`
+That is the `flagAwaitingHuman` tool, and it does four things: sets `awaiting_human`
 (follow-ups off, **bot NOT muted**), writes the tenant's `awaiting_human_tag` on the GHL
-contact, and logs an `awaiting_human` event with the request summary so time-to-attention is
-measurable.
+contact, leaves the request summary as a **note on the GHL contact** ("Solicitud para el equipo
+(bot): …" — the person who picks up the tag reads what was asked without scrolling the thread;
+best-effort, since 2026-11-18), and logs an `awaiting_human` event with the summary (+ `noted`)
+so time-to-attention is measurable. A tenant can shape the note through
+`toolInstructions.flagAwaitingHuman` (HappyNatyNat: flow, service, recipient/event, date,
+payment method, "URGENTE" first for an event under 7 days).
 
 **Closing the loop:** the owner **removing the tag** in GHL is what returns the conversation
 to `active` (ContactTagUpdate → `worker/tag-handler.ts` → `app_set_awaiting_human_by_contact`).

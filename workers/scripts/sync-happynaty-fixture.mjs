@@ -38,8 +38,8 @@ if (fromIdx > 0) {
 
 const tpl = (s) => '`' + String(s).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${') + '`';
 const PERSONA_KEYS = ['identity', 'offering', 'qualificationNotes', 'houseRules'];
-const TOOL_ORDER = ['getAvailability', 'bookAppointment', 'flagPendingInfo', 'updateConversationStatus'];
-const VARIANT_ORDER = ['p2b', 'p4', 'p8', 'c1', 'c2', 'c3'];
+const TOOL_ORDER = ['flagAwaitingHuman', 'flagPendingInfo', 'updateConversationStatus'];
+const VARIANT_ORDER = ['regalo', 'holiday', 'signature'];
 
 const po = data.prompt_overrides;
 const extraTools = Object.keys(po.toolInstructions).filter((k) => !TOOL_ORDER.includes(k));
@@ -54,7 +54,7 @@ const persona = [
   'export const HAPPYNATY_PERSONA = {',
   ...PERSONA_KEYS.map((k) => `  ${k}:\n    ${tpl(po[k])},`),
   '  toolInstructions: {',
-  ...TOOL_ORDER.map((k) => `    ${k}:\n      ${tpl(po.toolInstructions[k])},`),
+  ...TOOL_ORDER.filter((k) => k in po.toolInstructions).map((k) => `    ${k}:\n      ${tpl(po.toolInstructions[k])},`),
   '  },',
   `  bookingEnabled: ${po.bookingEnabled},`,
   `  confirmContactName: ${po.confirmContactName},`,
@@ -65,7 +65,7 @@ const variants = [
   ...VARIANT_ORDER.filter((k) => k in pv).flatMap((k) => [
     `  ${k}: {`,
     `    qualificationNotes:\n      ${tpl(pv[k].qualificationNotes)},`,
-    `    calendarLabel: ${JSON.stringify(pv[k].calendarLabel)},`,
+    ...(pv[k].calendarLabel ? [`    calendarLabel: ${JSON.stringify(pv[k].calendarLabel)},`] : []),
     '  },',
   ]),
   '};',
@@ -73,7 +73,9 @@ const variants = [
 
 let src = readFileSync(FILE, 'utf8');
 const swap = (name, body) => {
-  const re = new RegExp(`export const ${name}(: [^=]+)? = [\\s\\S]*?\\n(\\};|\\];)\\n`);
+  // A one-line block (`= {};`) ends on its own line; without the first branch the lazy match
+  // runs on to the NEXT block's closing bracket and swallows it.
+  const re = new RegExp(`export const ${name}(: [^=]+)? = (?:[^\\n]*[}\\]];\\n|[\\s\\S]*?\\n(\\};|\\];)\\n)`);
   if (!re.test(src)) throw new Error(`${name} block not found`);
   // Replacer function: a plain string would expand `$1` inside prices like "$4,850".
   src = src.replace(re, () => body + '\n');
