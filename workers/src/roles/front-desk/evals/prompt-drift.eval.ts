@@ -33,7 +33,7 @@ import {
   BOT_CREW_PERSONA,
   HAPPYNATY_PERSONA,
   HAPPYNATY_VARIANTS,
-  HERIBERTO_BUENFIN_VARIANT,
+  HERIBERTO_NAVIDAD_VARIANT,
   HERIBERTO_LASER_CIERRE,
   HERIBERTO_LASER_PRESENTACION,
   HERIBERTO_PERSONA,
@@ -78,8 +78,8 @@ const MIRRORED_PERSONAS: {
   // and `demo_prompt_overrides` is NULL, so DEMO_BOTOX_PERSONA is synthetic now, not a mirror.
   { label: 'Dr. Heriberto Valdivia — base', locationId: 'rfL7uM3c5mpfIUGxCR3C', column: 'prompt_overrides', fixture: HERIBERTO_PERSONA },
   { label: 'Dr. Heriberto Valdivia — variante i01 (PLAN)', locationId: 'rfL7uM3c5mpfIUGxCR3C', column: 'prompt_variants', variant: 'i01', fixture: HERIBERTO_PLAN_VARIANT },
-  { label: 'Dr. Heriberto Valdivia — variante bf (Buen Fin)', locationId: 'rfL7uM3c5mpfIUGxCR3C', column: 'prompt_variants', variant: 'bf', fixture: HERIBERTO_BUENFIN_VARIANT },
-  { label: 'Dr. Heriberto Valdivia — variante bf-wa (Buen Fin, repin)', locationId: 'rfL7uM3c5mpfIUGxCR3C', column: 'prompt_variants', variant: 'bf-wa', fixture: HERIBERTO_BUENFIN_VARIANT },
+  { label: 'Dr. Heriberto Valdivia — variante nav (Navidad)', locationId: 'rfL7uM3c5mpfIUGxCR3C', column: 'prompt_variants', variant: 'nav', fixture: HERIBERTO_NAVIDAD_VARIANT },
+  { label: 'Dr. Heriberto Valdivia — variante nav-wa (Navidad, repin)', locationId: 'rfL7uM3c5mpfIUGxCR3C', column: 'prompt_variants', variant: 'nav-wa', fixture: HERIBERTO_NAVIDAD_VARIANT },
   ...Object.entries(HERIBERTO_LASER_CIERRE).map(([variant, fixture]) => ({
     label: `Dr. Heriberto Valdivia — variante ${variant} (láser, cierre)`,
     locationId: 'rfL7uM3c5mpfIUGxCR3C',
