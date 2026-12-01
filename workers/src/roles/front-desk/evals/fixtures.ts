@@ -1182,6 +1182,10 @@ export const HERIBERTO_FAQ = [
   {
     "q": "¿Cuánto dura el efecto del endolifting? ¿Cuántas sesiones de endolift se necesitan? ¿Cuándo se ven los resultados del endolifting?",
     "a": "Normalmente es una sola sesión. El tensado se nota desde las primeras semanas y sigue mejorando los meses siguientes, porque la piel va produciendo colágeno. Cuánto dura el resultado y si se necesita una sesión más depende de cada persona y lo define el Dr. Valdivia en la valoración."
+  },
+  {
+    "q": "¿Hacen limpiezas faciales? ¿Manejan otras limpiezas faciales? ¿Hacen limpieza facial profunda? ¿Hacen Hydrafacial o hidrafacial? ¿Hacen dermaplaning? ¿Hacen peelings o faciales? ¿Qué limpiezas faciales tienen?",
+    "a": "De limpiezas faciales, el Dr. Valdivia solo maneja el Hollywood Peel. No hace otras limpiezas ni faciales, como Hydrafacial, limpieza profunda o dermaplaning."
   }
 ];
 
