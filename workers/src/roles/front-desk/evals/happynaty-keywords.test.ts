@@ -21,6 +21,10 @@ const ADS: { variant: string; messages: string[] }[] = [
     messages: ['Hola Naty, quiero info de Holiday Ready ✨', 'HOLIDAY', 'necesito look para una posada', 'algo para la cena de fin de año'],
   },
   { variant: 'signature', messages: ['SIGNATURE', 'Hola! Info de Signature Style porfa'] },
+  {
+    variant: 'taller',
+    messages: ['Hola Naty, quiero info de los talleres navideños para mi equipo 🎄', 'info del taller navideño', 'TALLERES NAVIDENOS'],
+  },
 ];
 
 describe('HappyNatyNat — ad phrase → variant', () => {

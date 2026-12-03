@@ -39,7 +39,7 @@ if (fromIdx > 0) {
 const tpl = (s) => '`' + String(s).replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${') + '`';
 const PERSONA_KEYS = ['identity', 'offering', 'qualificationNotes', 'houseRules'];
 const TOOL_ORDER = ['flagAwaitingHuman', 'flagPendingInfo', 'updateConversationStatus'];
-const VARIANT_ORDER = ['regalo', 'holiday', 'signature'];
+const VARIANT_ORDER = ['regalo', 'holiday', 'signature', 'taller'];
 
 const po = data.prompt_overrides;
 const extraTools = Object.keys(po.toolInstructions).filter((k) => !TOOL_ORDER.includes(k));
