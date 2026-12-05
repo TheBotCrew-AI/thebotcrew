@@ -1377,7 +1377,7 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — las zonas por su nombre
       ),
     );
 
-  it('"Zona de antifaz" → es el full face, sin su precio, sin preguntar a qué se refiere', async () => {
+  it('"Zona de antifaz" → es el tercio superior, sin su precio, sin preguntar a qué se refiere', async () => {
     const text = await preguntarZona('Zona de antifaz');
     expect(text, text).toMatch(/antifaz|full face|frente|entrecejo|patas de gallo/);
     expect(text, text).not.toMatch(/\$\s?6[,.]?000\b/);

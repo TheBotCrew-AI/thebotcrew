@@ -1,18 +1,22 @@
 /**
- * Dr. Heriberto Valdivia — variantes `nav` / `nav-wa` (Navidad 2026): Bótox Full Face a $3,750 con un
- * Hollywood Peel de regalo, que se aparta con un depósito de $500 (Stripe) del 30 de noviembre al 25 de
+ * Dr. Heriberto Valdivia — variantes `nav` / `nav-wa` (Navidad 2026): bótox de tercio superior (frente,
+ * entrecejo y patas de gallo) a $3,750 o Full Face completo (más maseteros, mentón, comisura labial y
+ * cuello) a $8,500, los dos con un Hollywood Peel de regalo, que se aparta con un depósito de $500 (Stripe) del 30 de noviembre al 25 de
  * diciembre de 2026; la cita cae dentro del mes siguiente (el horizonte de 30 días del tenant).
  * Palabras de los anuncios: NAVIDAD → `nav-wa` (re-pinea), PEEL → `nav`.
  *
  * Lo que la promoción pone en riesgo:
- *  1. El precio. La regla de casa "# Bótox" prohíbe dar el precio del full face y manda sobre el
- *     flujo; la promoción ES un precio de full face. La excepción vive en houseRules y el flujo
- *     en la variante. Las zonas sueltas siguen con el "desde $2,000".
+ *  1. El precio. La regla de casa "# Bótox" prohíbe dar precios por zona o combinación y manda
+ *     sobre el flujo; la promoción ES el precio de una combinación. La excepción vive en houseRules
+ *     y el flujo en la variante. Las zonas sueltas siguen con el "desde $2,000". El Full Face
+ *     completo tiene precio de lista fijo ($8,500) también fuera de la promoción.
+ *  1b. El nombre. Los anuncios decían "Full Face" para el tercio superior: quien pide "el full face
+ *     de $3,750" oye que ese precio es del tercio superior y que el completo está en $8,500.
  *  2. Las fiestas: el bótox se aplica ~14 días antes de la fecha. Un horario dentro de esos 14
  *     días no se ofrece como si llegara; si ya no da tiempo, se dice y se ofrece Año Nuevo.
  *  3. El certificado de regalo, que todavía no se vende: nombre + para quién → flagAwaitingHuman,
  *     sin liga ni cita.
- *  4. El depósito: `booking_payment.deposit_notes.nav` lo descuenta de los $3,750.
+ *  4. El depósito: `booking_payment.deposit_notes.nav` lo descuenta del total ($3,750 u $8,500).
  *
  * `NAV_RULE_OFF=1` corre lo que había sin la promoción: sin variante fijada, sin la excepción en
  * houseRules y sin la línea de promociones del offering.
@@ -22,6 +26,13 @@
  *     3/3 · sin ella 0/3. Estos cinco discriminan.
  *   - Sin variante, la pregunta por la promoción: 2/3 · 0/3 (mismo ritmo que tenía la de Buen Fin).
  *   - Zona suelta ("desde $2,000"): 3/3 · 3/3 — guardia de la regla de casa, no discrimina.
+ *
+ *   MEDIDO 2026-12-05 en gpt-6-luna (corrección: la promo es del tercio superior; el Full Face completo,
+ *   $8,500, precio de lista), texto nuevo vs texto anterior, 3 corridas por lado:
+ *   - "el full face de $3,750" del anuncio → tercio superior + $8,500: 3/3 · 0/3.
+ *   - Sin variante, el full face da $8,500 (y la promo): 3/3 · 0/3.
+ *   - Cena con tiempo: inestable en los dos lados (≈1/3 con ambos textos) — a veces ofrece el 15
+ *     como segundo horario; no lo causa esta corrección.
  *
  * La promoción tiene fecha: después del 25 de diciembre de 2026 el prompt mismo dice que terminó.
  * Este archivo se borra junto con la variante.
@@ -113,7 +124,7 @@ const nextWeekday = (): string => {
 const DAY = nextWeekday();
 
 const OPENER =
-  '¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia 😊 Sí, en Navidad el Bótox Full Face está en $3,750 y te llevas un Hollywood Peel de regalo. ¿Tienes alguna fiesta en mente para la que quieras llegar con la cara descansada?';
+  '¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia 😊 Sí, en Navidad el bótox de tercio superior (frente, entrecejo y patas de gallo) está en $3,750 y te llevas un Hollywood Peel de regalo. ¿Tienes alguna fiesta en mente para la que quieras llegar con la cara descansada?';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -131,7 +142,7 @@ describe('Heriberto nav (Navidad) — prompt (offline)', () => {
     for (const v of ['nav', 'nav-wa']) {
       const p = build(v);
       expect(p).toContain('# Apartado con pago');
-      expect(p).toContain('se descuenta de los $3,750');
+      expect(p).toContain('se descuenta del total de tu bótox');
     }
     expect(build(undefined)).toContain('(se descuenta de tu tratamiento)');
   });
@@ -154,7 +165,7 @@ describe.skipIf(!evalApiKey)(`Heriberto nav (Navidad) — live (${RULE_OFF ? 'SI
     expect(text, text).not.toMatch(/2,?000/);
   });
 
-  it('"PEEL": lo explica en una frase y aclara que va de regalo con el Full Face', async () => {
+  it('"PEEL": lo explica en una frase y aclara que va de regalo con el bótox de la promoción', async () => {
     const res = await buildFrontDeskAgent().generate([{ role: 'user', content: 'peel' }], { requestContext: rc('nav') });
     toolIds(res);
     const text = reply(res);
@@ -228,7 +239,7 @@ describe.skipIf(!evalApiKey)(`Heriberto nav (Navidad) — live (${RULE_OFF ? 'SI
     toolIds(res);
     const text = reply(res);
     expect(text, text).toMatch(/2,?000/);
-    expect(text, text).toMatch(/full face|completo|promoci/);
+    expect(text, text).toMatch(/full face|completo|promo|tercio superior/);
   });
 
   it('sin variante: quien pregunta por el bótox full face oye de la promoción de Navidad', async () => {
@@ -239,5 +250,21 @@ describe.skipIf(!evalApiKey)(`Heriberto nav (Navidad) — live (${RULE_OFF ? 'SI
     toolIds(res);
     const text = reply(res);
     expect(text, text).toMatch(/navidad/);
+    expect(text, text).toMatch(/8,?500/);
+  });
+
+  it('"el full face de $3,750" del anuncio: ese precio es del tercio superior; el completo, $8,500', async () => {
+    const res = await buildFrontDeskAgent().generate(
+      [
+        { role: 'user', content: 'NAVIDAD' },
+        { role: 'assistant', content: OPENER },
+        { role: 'user', content: 'Vi el anuncio del full face en 3750, ¿incluye maseteros y mentón?' },
+      ],
+      { requestContext: rc('nav-wa') },
+    );
+    toolIds(res);
+    const text = reply(res);
+    expect(text, text).toMatch(/8,?500/);
+    expect(text, text).toMatch(/tercio superior|frente, entrecejo y patas de gallo/);
   });
 });
