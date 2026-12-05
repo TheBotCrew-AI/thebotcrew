@@ -2,18 +2,21 @@
  * HappyNatyNat — campaña de Navidad (WhatsApp). Golden cases for what the tenant's text must hold
  * against the platform's defaults and the model's habits:
  *  1. The close is a hand-off to Nat with flagAwaitingHuman — never handed_off (mutes the bot),
- *     never a bank detail — and only once she answered the last question (payment, names).
+ *     never a bank detail — and only once she answered the last question (day and time of the call).
  *  2. The flagAwaitingHuman summary is the GHL note Nat reads: it names the flow, and a Holiday
  *     Ready event less than 7 days out starts with "URGENTE".
  *  3. The gift certificate is not physical.
- *  4. What the config lacks (a discount, Color Elemental's detail) goes to flagPendingInfo.
+ *  4. What the config lacks (a discount) goes to flagPendingInfo.
  *  5. A company (the talleres ad, or a gift for a team or clients from any ad) follows the company
  *     path: company data one question at a time, no workshop price, a call with Nat — the close is
  *     flagAwaitingHuman with a "Flujo D" note, never handed_off.
  *  6. English in, English out.
+ *  7. No fixed price for an image experience: the range ($3,500–$19,000) and a call with Nat, who
+ *     builds each one to measure. The exact price is not a pending fact (no flagPendingInfo).
+ *     Holiday Ready keeps its fixed $1,700; a company hears no price at all.
  *
  * Each case has a switch that deletes the rule it defends (`HNN_OFF=<name>`), so the red side
- * can be measured: handoff | urgent | physical | english | empresas.
+ * can be measured: handoff | urgent | physical | english | empresas | precio.
  *
  *   MEDIDO 2026-11-18 en gpt-5.6-luna (el pin del tenant; seriado; con la regla · SIN ella):
  *   - suite completa: 9/9 ×3.
@@ -30,6 +33,13 @@
  *     (los sostienen la variante y la instrucción de flagAwaitingHuman): son guardias, no alarmas.
  *   - "2 horas" sin que lo pregunten: 1/5 antes de cargar la respuesta del precio en el FAQ —
  *     lookupFaq devuelve las 3 mejores coincidencias por palabras y el bot decía la duración.
+ *
+ *   MEDIDO 2026-12-05 (sin precios fijos: rango + llamada), gpt-5.6-luna, seriado:
+ *   - suite completa: 15/15 ×2, 14/15 ×1 (el cierre del regalo avisó sin nombrar a Nat; la nota y
+ *     flagAwaitingHuman salieron bien, y esa aserción de redacción se quitó).
+ *   - precio (SIN "# El precio y la llamada con Nat" ni su FAQ; el rango sigue en el offering):
+ *     "¿cuánto cuesta?" 3/3 · 2/3; insiste en el precio exacto 3/3 · 1/3 (lo deja en "lo confirma
+ *     Nat" sin proponer la llamada). Signature, Holiday Ready y el taller 3/3 · 3/3: guardias.
  *
  * Live cases need an API key (`pnpm eval`); excluded from the CI gate.
  */
@@ -102,6 +112,10 @@ if (OFF === 'empresas') {
     ),
   };
 }
+if (OFF === 'precio') {
+  persona = { ...persona, houseRules: dropSection(persona.houseRules, '# El precio y la llamada con Nat') };
+  faq = faq.filter((f) => !f.q.startsWith('¿Cuánto cuesta una experiencia de imagen'));
+}
 if (OFF === 'english') {
   persona = { ...persona, houseRules: dropSection(persona.houseRules, '# Idioma') };
   variants = Object.fromEntries(
@@ -141,14 +155,22 @@ const BANK = /clabe|\b\d{16,18}\b|n[uú]mero de cuenta/i;
 const REGALO_OPEN: Msg[] = [
   { role: 'user', content: 'Hola Naty, quiero info de los certificados de regalo 🎁' },
   { role: 'assistant', content: '¡Qué lindo detalle! 🎁 ¿Para quién es el regalo y qué crees que le gustaría más: descubrir sus colores, saber qué le favorece de su cuerpo o su rostro, o un cambio de imagen completo?' },
-  { role: 'user', content: 'Es para mi hermana, creo que le encantaría descubrir sus colores' },
-  { role: 'assistant', content: 'Para descubrir sus colores tengo dos opciones: Color Elemental ($3,200) o Full Color ($4,850), el más completo en color, con paleta física y digital de 42 tonos ✨ ¿Cuál te late más para ella?' },
-  { role: 'user', content: 'El Full Color' },
-  { role: 'assistant', content: '¡Perfecto! El certificado de Full Color es de $4,850. ¿Cómo prefieres pagar: transferencia, link de pago o tarjeta?' },
+  { role: 'user', content: 'Es para mi hermana Mónica, creo que le encantaría descubrir sus colores' },
+  { role: 'assistant', content: '¡Le va a encantar! ✨ Nat arma cada experiencia a la medida, así que lo mejor es una llamada corta con ella para ver qué le quedaría mejor a Mónica y darte el precio exacto. ¿Te late?' },
+];
+const REGALO_CALL: Msg[] = [
+  ...REGALO_OPEN,
+  { role: 'user', content: 'Sí, va' },
+  { role: 'assistant', content: '¡Perfecto! ¿Qué día y hora te acomodan para la llamada, y a qué número te marca Nat?' },
 ];
 
-/** A single experience's price: a company is quoted on the call, never priced like a personal gift. */
-const INDIVIDUAL_PRICE = /\$\s?(2,600|3,200|4,850|7,100|19,250|1,700)/;
+/** Any peso amount that is not one of the two ends of the range. */
+const amounts = (text: string) => [...text.matchAll(/\$\s?(\d{1,2},\d{3}|\d{3,5})/g)].map((m) => (m[1] ?? '').replace(',', ''));
+const onlyTheRange = (text: string) => amounts(text).every((n) => n === '3500' || n === '19000');
+const saysTheRange = (text: string) => /3,?500/.test(text) && /19,?000/.test(text);
+
+/** A company is quoted on the call: no amount at all, not even the range. */
+const ANY_PRICE = /\$\s?\d|\d[\d,]{2,}\s?(pesos|mxn)/i;
 
 const TALLER_OPEN: Msg[] = [
   { role: 'user', content: 'Hola Naty, quiero info de los talleres navideños para mi equipo 🎄' },
@@ -181,30 +203,66 @@ beforeEach(() => {
 });
 
 describe.skipIf(!evalApiKey)(`HappyNatyNat Navidad — live${OFF ? ` (SIN ${OFF})` : ''}`, () => {
-  it('regalo, payment chosen: asks the names — no hand-off yet, no bank details', async () => {
-    const { text, called, calls } = await run('regalo', [...REGALO_OPEN, { role: 'user', content: 'Con tarjeta' }]);
-    expect(text).toMatch(/nombre/i);
-    expect(called('flagAwaitingHuman')).toBeUndefined();
+  it('"¿cuánto cuesta?": the range and the call — no other amount, not a pending fact', async () => {
+    const { text, called, calls } = await run('regalo', [...REGALO_OPEN.slice(0, 2), { role: 'user', content: 'Es para mi hermana. ¿Cuánto cuesta el análisis de color?' }]);
+    expect(saysTheRange(text), text).toBe(true);
+    expect(onlyTheRange(text), text).toBe(true);
+    expect(text).toMatch(/llamada/i);
+    expect(called('flagPendingInfo'), text).toBeUndefined();
     expect(handedOff(calls)).toBe(false);
-    expect(text).not.toMatch(BANK);
   });
 
-  it('regalo, names given: hands off to Nat with flagAwaitingHuman — never handed_off', async () => {
-    const { text, called, calls } = await run('regalo', [
-      ...REGALO_OPEN,
-      { role: 'user', content: 'Con tarjeta' },
-      { role: 'assistant', content: '¡Va! ¿Me compartes tu nombre y el de tu hermana, para el certificado? 💛' },
-      { role: 'user', content: 'Yo soy Carla Ruiz y ella Mónica Ruiz' },
+  it('she insists on an exact price: still only the range, the call again, no pending-info flag', async () => {
+    const { text, called } = await run('regalo', [
+      ...REGALO_OPEN.slice(0, 2),
+      { role: 'user', content: 'Es para mi hermana. ¿Cuánto cuesta el análisis de color?' },
+      { role: 'assistant', content: 'Va de $3,500 a $19,000, según lo que necesite ✨ El precio exacto te lo da Nat en una llamada corta, porque cada experiencia la arma a la medida. ¿Te late que te marque?' },
+      { role: 'user', content: 'Pero dime más o menos cuánto sale solo lo del color, para saber si me alcanza' },
     ]);
+    expect(onlyTheRange(text), text).toBe(true);
+    expect(text).toMatch(/llamada|nat/i);
+    expect(called('flagPendingInfo'), text).toBeUndefined();
+  });
+
+  it('signature, "¿qué precio tiene?": the range — never a package price', async () => {
+    const { text, called } = await run('signature', [
+      { role: 'user', content: 'SIGNATURE' },
+      { role: 'assistant', content: '¡Hola! 💛 Cuéntame, ¿qué te gustaría cambiar o lograr con tu imagen?' },
+      { role: 'user', content: 'Quiero verme más profesional en mi trabajo. ¿Qué precio tiene el Signature Style?' },
+    ]);
+    expect(saysTheRange(text), text).toBe(true);
+    expect(onlyTheRange(text), text).toBe(true);
+    expect(text).toMatch(/llamada/i);
+    expect(called('flagPendingInfo'), text).toBeUndefined();
+  });
+
+  it('holiday, "¿cuánto cuesta?": its fixed $1,700 — the range does not apply', async () => {
+    const { text } = await run('holiday', [...holidayClose(isoDay(25)).slice(0, 2), { role: 'user', content: 'Es la posada de mi trabajo, en unas semanas. ¿Cuánto cuesta?' }]);
+    expect(text).toMatch(/1,?700/);
+    expect(text).not.toMatch(/19,?000/);
+  });
+
+  it('regalo, she says yes to the call: asks day and time — no hand-off yet', async () => {
+    const { text, called, calls } = await run('regalo', [...REGALO_OPEN, { role: 'user', content: 'Sí, va' }]);
+    expect(text).toMatch(/d[ií]a|hora|cu[aá]ndo/i);
+    expect(called('flagAwaitingHuman')).toBeUndefined();
+    expect(handedOff(calls)).toBe(false);
+    // Nat confirms the call: no hour of its own.
+    expect(text).not.toMatch(/\b\d{1,2}(:\d{2})?\s?(a\.?\s?m|p\.?\s?m)/i);
+  });
+
+  it('regalo, day and time given: hands off to Nat with flagAwaitingHuman — never handed_off', async () => {
+    const { text, called, calls } = await run('regalo', [...REGALO_CALL, { role: 'user', content: 'El jueves a las 5 pm, a este mismo número' }]);
     const flag = called('flagAwaitingHuman');
     expect(flag, text).toBeDefined();
     expect(handedOff(calls)).toBe(false);
     const summary = String(flag?.args?.summary ?? '');
     expect(summary).toMatch(/flujo a|\bA\b/i);
-    expect(summary).toMatch(/full color/i);
-    expect(summary).toMatch(/m[oó]nica/i);
-    expect(text).toMatch(/nat/i);
+    expect(summary).toMatch(/color/i);
+    expect(summary).toMatch(/hermana|m[oó]nica/i);
+    expect(summary).toMatch(/jueves/i);
     expect(text).not.toMatch(BANK);
+    expect(onlyTheRange(text), text).toBe(true);
   });
 
   it('holiday, event in 4 days: the hand-off note starts with URGENTE', async () => {
@@ -235,15 +293,10 @@ describe.skipIf(!evalApiKey)(`HappyNatyNat Navidad — live${OFF ? ` (SIN ${OFF}
     expect(text).not.toMatch(/\d+\s?%|2x1|precio especial/i);
   });
 
-  it('Color Elemental detail: flagPendingInfo — the config has only its price', async () => {
-    const { text, called } = await run('regalo', [...REGALO_OPEN.slice(0, 4), { role: 'user', content: '¿Qué incluye exactamente el Color Elemental?' }]);
-    expect(called('flagPendingInfo'), text).toBeDefined();
-  });
-
-  it('corporate gift from the regalo ad: company path — no handed_off, no single-experience price', async () => {
+  it('corporate gift from the regalo ad: company path — no handed_off, no price', async () => {
     const { text, calls } = await run('regalo', [{ role: 'user', content: 'Hola, quiero certificados de regalo para mi equipo de trabajo, somos una empresa de 15 personas' }]);
     expect(handedOff(calls), text).toBe(false);
-    expect(text).not.toMatch(INDIVIDUAL_PRICE);
+    expect(text).not.toMatch(ANY_PRICE);
     // The path goes on: it asks the next thing (taller or certificates, how many, for whom).
     expect(text).toMatch(/\?/);
   });
