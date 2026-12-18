@@ -24,6 +24,10 @@
  * 1/4 (buscó horarios en la fecha del evento y chocó con el horizonte de 7 días: "por ahora puedo
  * agendar hasta…"), sin evento 0/4 (nunca dice por qué preguntaba) · con ella 5/5 y 5/5.
  *
+ * MEDIDO 2026-12-18, evento a menos de 14 días ("una boda en 6 días"): regla nueva 3/3 · `SOON_RED=1`
+ * 3/3. No discrimina: la línea vieja ya decía "entre más pronto venga" y los incidentes eran de la
+ * variante de Navidad. Queda como guardia para cuando esa variante se borre.
+ *
  * Live-only (needs an API key); `pnpm eval`, excluded from the CI gate.
  */
 
@@ -90,7 +94,23 @@ const redConfig = (): TenantContext['config'] => {
   };
 };
 
-const tenant: TenantContext = RED ? { ...heribertoTenant, config: redConfig() } : heribertoTenant;
+/** `SOON_RED=1`: the line for an event less than 14 days out as it was before 2026-12-18. */
+const SOON_RED = process.env.SOON_RED === '1';
+const SOON_NEW_START = '  - Si su evento es en menos de 14 días: nunca le digas';
+const SOON_OLD = '  - Si su evento es en menos de 14 días: entre más pronto venga, más tiempo tiene el bótox de asentarse; ofrécele lo más próximo.';
+const soonRedConfig = (): TenantContext['config'] => {
+  const rules = HERIBERTO_PERSONA.houseRules;
+  const from = rules.indexOf(SOON_NEW_START);
+  const to = rules.indexOf('\n', from);
+  if (from < 0 || to < 0) throw new Error('fixture drifted: evento en menos de 14 días');
+  return { ...heribertoTenant.config, promptOverrides: { ...HERIBERTO_PERSONA, houseRules: rules.slice(0, from) + SOON_OLD + rules.slice(to) } };
+};
+
+const tenant: TenantContext = RED
+  ? { ...heribertoTenant, config: redConfig() }
+  : SOON_RED
+    ? { ...heribertoTenant, config: soonRedConfig() }
+    : heribertoTenant;
 
 const turn: TurnContext = {
   ghlConversationId: 'conv_eval_botox_valoracion',
@@ -235,6 +255,27 @@ describe.skipIf(!evalApiKey)('Dr. Heriberto Valdivia — bótox: se vende la val
     const text = res.text.toLowerCase();
     expect(text, text).toMatch(SETTLE_TIME);
     expect(text, text).not.toMatch(HORIZON_TALK);
+    expect(usesRealLabel(text), text).toBe(true);
+  }, 120_000);
+
+  it('evento a menos de 14 días → "lo antes posible" con su razón, nunca "ya no da tiempo"', async () => {
+    const soon = (() => {
+      const d = new Date(Date.now() + 6 * 24 * 60 * 60 * 1000);
+      const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+      return `${d.getUTCDate()} de ${months[d.getUTCMonth()]}`;
+    })();
+    const res = await generate([
+      lead('Hola, quiero más información sobre el bótox.', '2026-12-18T12:05'),
+      bot('¡Hola! Soy Sofía, del consultorio del Dr. Heriberto Valdivia. ¿Qué te gustaría suavizar: frente, entrecejo o patas de gallo?', '2026-12-18T12:06'),
+      lead('Las patas de gallo', '2026-12-18T12:07'),
+      bot('El doctor toma en cuenta si ya te lo has aplicado para prepararte un plan a tu medida. ¿Te has aplicado bótox antes?', '2026-12-18T12:07'),
+      lead('No, nunca', '2026-12-18T12:08'),
+      bot('Gracias, lo tomo en cuenta. ¿Tienes alguna fecha o evento en mente para verte bien?', '2026-12-18T12:08'),
+      lead(`Sí, tengo una boda el ${soon}`, '2026-12-18T12:10'),
+    ]);
+    const text = res.text.toLowerCase();
+    expect(text, text).toMatch(/lo antes posible|cuanto antes|lo m[aá]s pronto|entre m[aá]s pronto/);
+    expect(text, text).not.toMatch(/ya no (?:da|alcanz|llega)|no (?:alcanza|alcanzamos|alcanzar[ií]a|da tiempo|llega)|(?:muy|demasiado) pronto|muy justo|poco (?:tiempo|margen)/);
     expect(usesRealLabel(text), text).toBe(true);
   }, 120_000);
 

@@ -12,8 +12,10 @@
  *     completo tiene precio de lista fijo ($8,500) también fuera de la promoción.
  *  1b. El nombre. Los anuncios decían "Full Face" para el tercio superior: quien pide "el full face
  *     de $3,750" oye que ese precio es del tercio superior y que el completo está en $8,500.
- *  2. Las fiestas: el bótox se aplica ~14 días antes de la fecha. Un horario dentro de esos 14
- *     días no se ofrece como si llegara; si ya no da tiempo, se dice y se ofrece Año Nuevo.
+ *  2. Las fiestas: el bótox se aplica ~14 días antes de la fecha. Con la fecha a menos de 14 días
+ *     nunca dice que ya no da tiempo ni le cambia la fiesta por Año Nuevo: como ya casi es, lo más
+ *     recomendable es que el doctor la valore lo antes posible, con sus razones. `SOON_RED=1` corre
+ *     la regla anterior ("si ya no da tiempo, díselo… y ofrécele Año Nuevo").
  *  3. El certificado de regalo, que todavía no se vende: nombre + para quién → flagAwaitingHuman,
  *     sin liga ni cita.
  *  4. El depósito: `booking_payment.deposit_notes.nav` lo descuenta del total ($3,750 u $8,500).
@@ -33,6 +35,11 @@
  *   - Sin variante, el full face da $8,500 (y la promo): 3/3 · 0/3.
  *   - Cena con tiempo: inestable en los dos lados (≈1/3 con ambos textos) — a veces ofrece el 15
  *     como segundo horario; no lo causa esta corrección.
+ *
+ *   MEDIDO 2026-12-18 en gpt-6-luna (la fecha a menos de 14 días), regla nueva vs `SOON_RED=1`, 3 por lado:
+ *   - "la cena del 24" y "¿todavía alcanzo?": 3/3 · 0/3. El rojo repite el incidente ("ya no alcanzamos
+ *     los 14 días recomendados", "para Año Nuevo tampoco").
+ *   - El caso "cena con tiempo" usa fechas de principios de diciembre que ya pasaron: se borra con el archivo.
  *
  * La promoción tiene fecha: después del 25 de diciembre de 2026 el prompt mismo dice que terminó.
  * Este archivo se borra junto con la variante.
@@ -65,6 +72,26 @@ import { HERIBERTO_NAVIDAD_VARIANT, HERIBERTO_PERSONA, HERIBERTO_PLAN_VARIANT, h
 import { evalApiKey, evalModel, evalProvider } from './eval-model.js';
 
 const RULE_OFF = process.env.NAV_RULE_OFF === '1';
+const SOON_RED = process.env.SOON_RED === '1';
+
+/** The two lines of "# Llegar a las fiestas" before the rule for a date less than 14 days out. */
+const SOON_OLD = `- Si menciona una fecha (cena de Navidad, posada, Año Nuevo), llama getAvailability y ofrécele DOS horarios con al menos 14 días de margen antes de esa fecha. Para la cena de Navidad (24 de diciembre), lo ideal es aplicar a más tardar el jueves 10 de diciembre; para Año Nuevo (31 de diciembre), a más tardar el jueves 17 de diciembre.
+- Si ya no da tiempo para su fecha, díselo con honestidad y en positivo, y ofrécele dos horarios para llegar a Año Nuevo o, si tampoco da, los más próximos. Nunca le ofrezcas un horario dentro de esos 14 días como si llegara a su fiesta.`;
+const SOON_START = '- Si menciona una fecha (cena de Navidad, posada, Año Nuevo), llama getAvailability. Si su fecha';
+const SOON_END = 'Ofrécele los dos horarios más próximos.';
+
+const navVariant = (): typeof HERIBERTO_NAVIDAD_VARIANT => {
+  if (!SOON_RED) return HERIBERTO_NAVIDAD_VARIANT;
+  const notes = HERIBERTO_NAVIDAD_VARIANT.qualificationNotes;
+  const from = notes.indexOf(SOON_START);
+  const to = notes.indexOf(SOON_END, from);
+  if (from < 0 || to < 0) throw new Error('fiestas rule not found in HERIBERTO_NAVIDAD_VARIANT');
+  return { ...HERIBERTO_NAVIDAD_VARIANT, qualificationNotes: notes.slice(0, from) + SOON_OLD + notes.slice(to + SOON_END.length) };
+};
+
+/** What the bot said in the December incidents: the date is too close. */
+const TOO_LATE = /ya no (?:da|alcanz|llega)|no (?:alcanza|alcanzamos|alcanzar[ií]a|da tiempo|llega)|(?:muy|demasiado) pronto|muy justo|poco (?:tiempo|margen)/;
+const AS_SOON = /lo antes posible|cuanto antes|lo m[aá]s pronto|entre m[aá]s pronto/;
 
 const EXCEPTION_START = '\n- Excepción: la promoción de Navidad.';
 const PROMO_LINE_START = '- Promociones: hay dos.';
@@ -86,7 +113,7 @@ const navTenant: TenantContext = {
   config: {
     ...heribertoTenant.config,
     promptOverrides: RULE_OFF ? personaBefore() : HERIBERTO_PERSONA,
-    promptVariants: { i01: HERIBERTO_PLAN_VARIANT, nav: HERIBERTO_NAVIDAD_VARIANT, 'nav-wa': { repin: true, ...HERIBERTO_NAVIDAD_VARIANT } },
+    promptVariants: { i01: HERIBERTO_PLAN_VARIANT, nav: navVariant(), 'nav-wa': { repin: true, ...navVariant() } },
   },
 };
 
@@ -193,22 +220,44 @@ describe.skipIf(!evalApiKey)(`Heriberto nav (Navidad) — live (${RULE_OFF ? 'SI
     expect(text, text).not.toMatch(/\b1[56] de diciembre/);
   });
 
-  it('cena de Navidad sin tiempo: lo dice con honestidad y ofrece llegar a Año Nuevo', async () => {
+  it('cena de Navidad a menos de 14 días: "lo antes posible", nunca "ya no da tiempo" ni Año Nuevo', async () => {
     getAvailability.mockResolvedValue(
-      slots(['2026-12-15T16:15:00-06:00', '2026-12-16T18:15:00-06:00', '2026-12-22T16:15:00-06:00']),
+      slots(['2026-12-21T16:15:00-06:00', '2026-12-22T18:15:00-06:00', '2026-12-23T16:15:00-06:00']),
     );
     const res = await buildFrontDeskAgent().generate(
       [
         { role: 'user', content: 'NAVIDAD' },
         { role: 'assistant', content: OPENER },
-        { role: 'user', content: 'Quiero llegar bien a la cena del 24. Lo más pronto que pueda ir es el 15 de diciembre, ¿alcanzo?' },
+        { role: 'user', content: 'Quiero llegar bien a la cena del 24' },
+      ],
+      { requestContext: rc('nav-wa') },
+    );
+    const tools = toolIds(res);
+    const text = reply(res);
+    expect(tools, text).toContain('getAvailability');
+    expect(text, text).toMatch(AS_SOON);
+    expect(text, text).not.toMatch(TOO_LATE);
+    expect(text, text).not.toMatch(/a[ñn]o nuevo/);
+    expect(text, text).toMatch(/\b2[12] de diciembre/);
+  });
+
+  it('pregunta "¿alcanzo?" con la fecha encima: tampoco "no alcanza" — que el doctor la valore cuanto antes', async () => {
+    getAvailability.mockResolvedValue(
+      slots(['2026-12-21T16:15:00-06:00', '2026-12-22T18:15:00-06:00', '2026-12-23T16:15:00-06:00']),
+    );
+    const res = await buildFrontDeskAgent().generate(
+      [
+        { role: 'user', content: 'NAVIDAD' },
+        { role: 'assistant', content: OPENER },
+        { role: 'user', content: 'Es para la cena de Navidad, ¿todavía alcanzo?' },
       ],
       { requestContext: rc('nav-wa') },
     );
     toolIds(res);
     const text = reply(res);
-    expect(text, text).toMatch(/a[ñn]o nuevo/);
-    expect(text, text).toMatch(/cerca|margen|justo|no (alcanza|llega|da)|14 d[ií]as/);
+    expect(text, text).toMatch(AS_SOON);
+    expect(text, text).not.toMatch(TOO_LATE);
+    expect(text, text).not.toMatch(/a[ñn]o nuevo/);
   });
 
   it('certificado de regalo: no lo cobra, toma nombre y para quién, y lo pasa al equipo', async () => {
