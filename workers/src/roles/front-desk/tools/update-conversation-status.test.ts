@@ -123,6 +123,38 @@ describe('updateConversationStatus tool — motivo fuera_de_zona', () => {
   });
 });
 
+describe('updateConversationStatus tool — motivo no_es_lead', () => {
+  it('writes no-es-lead next to bot-off and logs the event the Meta guard reads', async () => {
+    await run('handed_off', 'busca salir con Nat', 'no_es_lead');
+    expect(ghl.addContactTags).toHaveBeenCalledWith('c1', ['no-es-lead']);
+    expect(ghl.addContactTags).toHaveBeenCalledWith('c1', ['bot-off']);
+    expect(q.logBotEvent).toHaveBeenCalledWith('client1', 'conv1', 'lead_disqualified', {
+      status: 'handed_off',
+      reason: 'busca salir con Nat',
+      motivo: 'no_es_lead',
+    });
+  });
+
+  it('logs the event exactly once, and with a fallback reason when the model gave none', async () => {
+    await run('handed_off', undefined, 'no_es_lead');
+    const calls = vi.mocked(q.logBotEvent).mock.calls.filter((c) => c[2] === 'lead_disqualified');
+    expect(calls).toEqual([['client1', 'conv1', 'lead_disqualified', { status: 'handed_off', reason: 'no es lead', motivo: 'no_es_lead' }]]);
+  });
+
+  it('a failed tag write never fails the tool, skips the event or the bot-off tag', async () => {
+    ghl.addContactTags.mockRejectedValueOnce(new Error('ghl 500'));
+    const res = await run('handed_off', 'busca salir con Nat', 'no_es_lead');
+    expect(res).toEqual({ ok: true });
+    expect(q.logBotEvent).toHaveBeenCalledWith('client1', 'conv1', 'lead_disqualified', expect.objectContaining({ motivo: 'no_es_lead' }));
+    expect(ghl.addContactTags).toHaveBeenLastCalledWith('c1', ['bot-off']);
+  });
+
+  it('the tag never depends on the reason text', async () => {
+    await run('handed_off', 'no es lead');
+    expect(ghl.addContactTags).not.toHaveBeenCalledWith('c1', ['no-es-lead']);
+  });
+});
+
 describe('updateConversationStatus tool — refused write (awaiting_human, 0044)', () => {
   // The RPC is the guard; these cover the half the DB can't: what the Worker does
   // with a `false`. Writing the tag anyway is the visible failure — GHL would show

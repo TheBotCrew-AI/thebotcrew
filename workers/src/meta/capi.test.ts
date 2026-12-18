@@ -35,6 +35,21 @@ describe('queueCapiEvent — gates', () => {
     expect(q.enqueueCapiEvent).not.toHaveBeenCalled();
   });
 
+  it('a conversation flagged not-a-lead (motivo no_es_lead) → no event, whatever the kind', async () => {
+    vi.mocked(q.wasFlaggedNotALead).mockResolvedValue(true);
+    for (const kind of ['lead_started', 'appointment_booked'] as const) {
+      await queueCapiEvent({ tenant: tenant(), ghlConversationId: 'conv1', kind, identity: wa });
+    }
+    expect(q.wasFlaggedNotALead).toHaveBeenCalledWith('conv1');
+    expect(q.enqueueCapiEvent).not.toHaveBeenCalled();
+  });
+
+  it('not flagged → enqueues as before', async () => {
+    vi.mocked(q.wasFlaggedNotALead).mockResolvedValue(false);
+    await queueCapiEvent({ tenant: tenant(), ghlConversationId: 'conv1', kind: 'lead_started', identity: wa });
+    expect(q.enqueueCapiEvent).toHaveBeenCalledTimes(1);
+  });
+
   it('excluded phone passed by the hook → no event', async () => {
     const t = tenant({ datasetId: 'ds1', pageId: 'pg1', tokenRef: 'MADI', excludePhones: ['526643850341'] });
     await queueCapiEvent({ tenant: t, ghlConversationId: 'conv1', kind: 'lead_started', identity: wa, phone: '+5216643850341' });

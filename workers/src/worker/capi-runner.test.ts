@@ -42,6 +42,25 @@ afterEach(() => {
   delete process.env.META_CAPI_TOKEN__MADI;
 });
 
+describe('runPendingCapiEvents — not-a-lead guard', () => {
+  it('retires a row queued before the bot ruled the contact out: not sent, parked as failed, logged', async () => {
+    vi.mocked(q.wasFlaggedNotALead).mockResolvedValue(true);
+    const res = await runPendingCapiEvents();
+    expect(sendCapiEvent).not.toHaveBeenCalled();
+    expect(q.incrementCapiAttempts).not.toHaveBeenCalled();
+    expect(q.markCapiEvent).toHaveBeenCalledWith('row1', 'failed', 'not_a_lead');
+    expect(q.logBotEvent).toHaveBeenCalledWith('client1', 'conv1', 'capi_error', expect.objectContaining({ stage: 'not_a_lead' }));
+    expect(res).toMatchObject({ sent: 0, skipped: 1 });
+  });
+
+  it('an unflagged conversation is sent as before', async () => {
+    vi.mocked(q.wasFlaggedNotALead).mockResolvedValue(false);
+    const res = await runPendingCapiEvents();
+    expect(sendCapiEvent).toHaveBeenCalledTimes(1);
+    expect(res.sent).toBe(1);
+  });
+});
+
 describe('runPendingCapiEvents — happy path', () => {
   it("posts to the channel's own dataset (and test code) when the tenant maps one (Meta: one dataset per asset)", async () => {
     const metaCapi = {

@@ -53,6 +53,15 @@ export const STATUS_TAGS: Partial<Record<ConversationStatus, string>> = {
 export const OUT_OF_AREA_TAG = 'fuera-de-zona';
 
 /**
+ * The contact is not a lead: they wrote to reach the owner personally (a date, her number), not to
+ * buy a service. Written by `updateConversationStatus` with `motivo: 'no_es_lead'`, always next to
+ * `bot-off` (status `handed_off`) — the bot goes quiet for good. Also the key the Meta CAPI guard
+ * reads (`wasFlaggedNotALead`): such a conversation never produces a conversion signal.
+ * Never removed by the bot; removing `bot-off` is how a person reverses a false positive.
+ */
+export const NOT_A_LEAD_TAG = 'no-es-lead';
+
+/**
  * Written when the FINAL reactivation round exhausts unanswered (0049): the lead
  * received every tapered pursuit they will ever get, including the farewell.
  * NOT a STATUS_TAGS entry — the conversation status written is still `standby`;

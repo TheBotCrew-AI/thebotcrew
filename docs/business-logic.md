@@ -1006,6 +1006,24 @@ reverses Leo's 2026-10-09 "no city filter" (ads are geo-limited, but out-of-stat
 arrive). It lives in `houseRules`, not `qualificationNotes`, because it is tenant-wide: every
 campaign variant replaces `qualificationNotes`. Golden cases: `evals/heriberto-fuera-chihuahua.eval.ts`.
 
+**Third user — HappyNatyNat's "not a lead" close (2026-12-14, `houseRules` "# Quien busca a Nat, no un
+servicio").** Men write to the owner's ad inboxes to date her, not to buy. The bot closes such a thread
+**in the same turn**: `updateConversationStatus` `handed_off` + **`motivo: 'no_es_lead'`**, one neutral
+goodbye line in the lead's language (the example is translated, never copied — the first wording
+answered English in Spanish), then silence (`handed_off` = `bot-off`, permanent; removing that tag is
+how a person reverses a false positive). `motivo` writes the **`no-es-lead`** tag (`ghl/tags.ts`
+`NOT_A_LEAD_TAG`) and ALWAYS logs `lead_disqualified {motivo:'no_es_lead'}` (fallback reason when the
+model gave none) — that event is what keeps the contact **out of Meta CAPI**: `queueCapiEvent` skips the
+conversation and `runPendingCapiEvents` retires rows queued before the flag (`capi_error
+{stage:'not_a_lead'}`), both through `wasFlaggedNotALead`. The rule keys on what the message ASKS for,
+not on a keyword: these men enter through the ad's keywords ("regalo"), so a bare keyword never makes a
+lead. A man asking for a service is a normal lead; mixed or doubtful = normal lead (silencing a customer
+is worse than one extra reply). The **tool description stays neutral** ("only when the business's
+instructions ask for it"): naming the case there made the red side of the eval pass too, and that
+description is every tenant's. Golden cases: `evals/happynaty-no-es-lead.eval.ts`. Today the tenant has
+`meta_capi = NULL`, so nothing reaches Meta anyway; when CAPI goes on, set `lead_replies_required: 1`
+(the signal then fires on the lead's first reply, after the bot's turn, §6a) and the guard covers the rest.
+
 ## 5a. Tenants that don't book through the bot (`bookingEnabled: false`)
 
 Some tenants have **no calendar the bot can trust**. MADI Skin Care is the reference case:
@@ -1754,6 +1772,8 @@ Deliberate choices:
   lead event fires rather than adding a name; `1` is the recommended value for any tenant
   running click-to-message ads. Identity capture is unchanged (turn 1, sticky) — only
   the enqueue moves.
+  A conversation the bot ruled out as not a lead (`motivo: 'no_es_lead'`, HappyNatyNat) never produces
+  ANY event: `queueCapiEvent` skips it and the drain retires rows queued before the flag.
 - **Test numbers never signal (`meta_capi.exclude_phones`, 2026-08-29).** The operator's own
   number on a LIVE tenant is a real ad click as far as Meta is concerned, so every test
   thread sent real `LeadSubmitted`/`QualifiedLead` events. NULLing the click id on the row

@@ -14,13 +14,15 @@
  * `motivo` is the structured twin of `reason`, for the few reasons code acts on.
  * `fuera_de_zona` writes the `fuera-de-zona` tag — even when the status change is
  * refused (0044), since where the lead lives is true whatever the status.
+ * `no_es_lead` writes `no-es-lead` and ALWAYS logs the `lead_disqualified` event (with a fallback
+ * reason when the model gave none): that event is what keeps the conversation out of Meta CAPI.
  */
 
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { logBotEvent, updateConversationStatus } from '../../../db/queries.js';
 import { GhlClient } from '../../../ghl/client.js';
-import { NO_PROMOS_TAG, OUT_OF_AREA_TAG, STATUS_TAGS } from '../../../ghl/tags.js';
+import { NO_PROMOS_TAG, NOT_A_LEAD_TAG, OUT_OF_AREA_TAG, STATUS_TAGS } from '../../../ghl/tags.js';
 import { queueCapiStatusEvent } from '../../../meta/capi.js';
 import { resolveAgentContext } from './agent-context.js';
 
@@ -51,11 +53,12 @@ export const updateConversationStatusTool = createTool({
           'Déjalo vacío cuando la conversación simplemente terminó su curso normal.',
       ),
     motivo: z
-      .enum(['fuera_de_zona'])
+      .enum(['fuera_de_zona', 'no_es_lead'])
       .optional()
       .describe(
         'Motivo fijo, sólo cuando aplica: fuera_de_zona = el lead vive fuera de la zona que atiende el negocio ' +
-          'y no piensa venir. Además del reason, no en lugar de él.',
+          'y no piensa venir. no_es_lead = SÓLO cuando las instrucciones del negocio te piden usarlo, con el ' +
+          'estado que ellas indican. Además del reason, no en lugar de él.',
       ),
   }),
   outputSchema: z.object({ ok: z.boolean() }),
@@ -80,6 +83,21 @@ export const updateConversationStatusTool = createTool({
       }
     }
 
+    // Not a lead (the owner's personal contact, not a customer): tag + event are written whatever
+    // the status did, and the event is unconditional — the Meta guard keys on it.
+    if (motivo === 'no_es_lead') {
+      try {
+        await new GhlClient(tenant.tenantId).addContactTags(turn.ghlContactId, [NOT_A_LEAD_TAG]);
+      } catch (e) {
+        console.error('[updateConversationStatus] not-a-lead tag failed:', e instanceof Error ? e.message : String(e));
+      }
+      await logBotEvent(tenant.clientId, turn.ghlConversationId, 'lead_disqualified', {
+        status,
+        reason: reason ?? 'no es lead',
+        motivo,
+      });
+    }
+
     // Refused (0044): the lead is `awaiting_human` and this is `standby`/`completed`.
     // Nothing changed, so nothing downstream should act as if it had — no tag on the
     // contact, no disqualification event. The RPC already logged `status_change_blocked`.
@@ -100,7 +118,7 @@ export const updateConversationStatusTool = createTool({
     // booked or was helped), and the model still narrates a reason there ("Cita agendada")
     // despite the argument's description — so it would pollute the 0042 audit
     // (`payload->>'reason' … group by`) with every booked lead. Dropped, not logged.
-    if (reason && status !== 'completed') {
+    if (reason && status !== 'completed' && motivo !== 'no_es_lead') {
       await logBotEvent(tenant.clientId, turn.ghlConversationId, 'lead_disqualified', {
         status,
         reason,

@@ -714,6 +714,12 @@ cualquier Chrome headless recibe SIGTERM a los ~2 s (ver cabecera de `render-bat
   passes the fixed `motivo: 'fuera_de_zona'` (never inferred from the free-text `reason`). The tenant's
   prompt defines the zone (Heriberto: the city of Chihuahua). Never removed by the bot; backfill with
   `workers/scripts/backfill-out-of-area.mjs`. See docs/business-logic.md §5.
+- Not-a-lead tag (2026-12-14): `no-es-lead` is ADDED by `updateConversationStatus` when the model passes
+  the fixed `motivo: 'no_es_lead'` (with `handed_off` → `bot-off`: the bot goes quiet for good; a person
+  reverses it by removing `bot-off`). The motivo ALWAYS logs `lead_disqualified {motivo}`, and that event
+  keeps the conversation out of Meta CAPI (`wasFlaggedNotALead`: `queueCapiEvent` skips, the drain retires
+  queued rows). The tool description does NOT describe the case — only the tenant's prompt does
+  (HappyNatyNat: men looking for the owner). See docs/business-logic.md §5.
 - Cancelled-appointment tag (2026-08-28): `cita-cancelada` is ADDED by `cancelAppointment` and by the
   staff workflow's `cancelled` action, REMOVED by any new booking (both paths). Platform constant
   (`ghl/tags.ts`), no config, no LLM, skipped in demo. A smart-list hook for GHL reactivation

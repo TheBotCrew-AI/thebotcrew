@@ -13,7 +13,7 @@
  * value decays in days, so late delivery is worthless anyway.
  */
 
-import { incrementCapiAttempts, loadPendingCapiEvents, logBotEvent, markCapiEvent } from '../db/queries.js';
+import { incrementCapiAttempts, loadPendingCapiEvents, logBotEvent, markCapiEvent, wasFlaggedNotALead } from '../db/queries.js';
 import { parseMetaCapi, resolveCapiDatasetId, resolveCapiTestEventCode, resolveCapiToken } from '../meta/capi-config.js';
 import { sendCapiEvent } from '../meta/capi.js';
 
@@ -59,6 +59,19 @@ export async function runPendingCapiEvents(): Promise<CapiRunResult> {
         lastError: row.lastError,
       });
       failed++;
+      continue;
+    }
+
+    // Queued before the bot ruled the contact out (a lead_started fires before the model reads
+    // the message): retire it here so the flag also covers what was already in the queue.
+    if (await wasFlaggedNotALead(row.ghlConversationId)) {
+      await markCapiEvent(row.id, 'failed', 'not_a_lead');
+      await logBotEvent(row.clientId, row.ghlConversationId, 'capi_error', {
+        stage: 'not_a_lead',
+        kind: row.kind,
+        eventId: row.eventId,
+      });
+      skipped++;
       continue;
     }
 

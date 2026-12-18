@@ -10,7 +10,7 @@
  */
 
 import type { ConversationStatus, TenantContext } from '../core/types.js';
-import { enqueueCapiEvent, getConversationCapiIdentity, getConversationContactKeys } from '../db/queries.js';
+import { enqueueCapiEvent, getConversationCapiIdentity, getConversationContactKeys, wasFlaggedNotALead } from '../db/queries.js';
 import {
   buildCapiEventId,
   buildCapiPayload,
@@ -44,6 +44,12 @@ export async function queueCapiEvent(args: {
     if (!spec) return;
     const identity = args.identity ?? (await getConversationCapiIdentity(args.ghlConversationId));
     if (!identity) return;
+    // A contact the bot ruled out as not a lead (motivo no_es_lead) never becomes a signal:
+    // a conversion event for someone who isn't a customer trains the ads on the wrong people.
+    if (await wasFlaggedNotALead(args.ghlConversationId)) {
+      console.log(`[capi] skipped ${args.kind}: flagged not-a-lead conv=${args.ghlConversationId}`);
+      return;
+    }
     // Test numbers on a live tenant (exclude_phones): the phone is the one key every reset
     // preserves. Read from the conversation when the hook didn't pass it (status paths).
     if (config.excludePhones?.length) {

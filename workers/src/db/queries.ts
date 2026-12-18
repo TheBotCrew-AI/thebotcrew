@@ -1786,6 +1786,32 @@ export async function wasPrimeTimeReleased(ghlConversationId: string): Promise<b
 }
 
 /**
+ * True once `updateConversationStatus` ruled this conversation out with `motivo: 'no_es_lead'` —
+ * the contact wrote to reach the owner, not to buy. The Meta CAPI path reads it so such a
+ * conversation never becomes a conversion signal. Keyed by the GHL conversation id, like the
+ * event itself.
+ */
+export async function wasFlaggedNotALead(ghlConversationId: string): Promise<boolean> {
+  const supabase = getSupabase();
+  const { data: conv, error: convErr } = await supabase
+    .from('conversations')
+    .select('id')
+    .eq('ghl_conversation_id', ghlConversationId)
+    .maybeSingle();
+  fail('wasFlaggedNotALead:conversation', convErr);
+  const conversationId = (conv as { id?: string } | null)?.id;
+  if (!conversationId) return false;
+  const { count, error } = await supabase
+    .from('bot_events')
+    .select('id', { count: 'exact', head: true })
+    .eq('conversation_id', conversationId)
+    .eq('event_type', 'lead_disqualified')
+    .eq('metadata->>motivo', 'no_es_lead');
+  fail('wasFlaggedNotALead', error);
+  return (count ?? 0) > 0;
+}
+
+/**
  * Check if a GHL message ID belongs to a bot message in our DB.
  * Belt-and-suspenders guard in the outbound handler — primary filter is source==='api'.
  */
